@@ -175,7 +175,7 @@ const systemMenu = [
         title: "Operations",
         items: [
             { label: "Dashboard", to: "/operations/dashboard", icon: LayoutDashboard },
-            { label: "Quotes", to: "/operations/quotes", icon: CircleDollarSign },
+            // { label: "Quotes", to: "/operations/quotes", icon: CircleDollarSign },
             { label: "Manifest Intake", to: "/operations/manifest", icon: FileSpreadsheet },
             { label: "Manifest Review", to: "/operations/manifests/review", icon: ClipboardCheck },
             { label: "Declaration Review", to: "/operations/shipments/review", icon: ClipboardCheck },
@@ -233,7 +233,7 @@ const organisationMenu = [
     {
         title: "Cargo Management",
         items: [
-            { label: "Quotes", to: "/portal/quotes", icon: CircleDollarSign },
+            // { label: "Quotes", to: "/portal/quotes", icon: CircleDollarSign },
             { label: "My Shipments", to: "/portal/shipments", icon: Package },
             { label: "Direct Intake Requests", to: "/portal/direct-intake", icon: Container },
             { label: "Documents", to: "/portal/documents", icon: FileText },
