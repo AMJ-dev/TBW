@@ -217,11 +217,9 @@ export default function OtpPage() {
 					privileges: resp.code.privileges,
 					permissions: resp.code.permissions,
 				});
-				const route =
-					resp.code.user.account_status === "rejected"
-						? "/organisation-resubmit"
-						: resp.code.route;
-				startTransition(() => navigate(route, { replace: true }));
+				const route = resp.code.user.account_status === "rejected" ? "/organisation-resubmit" : resp.code.route;
+				setTimeout(() => location.href = route, 1500);
+				// startTransition(() => navigate(route, { replace: true }));
 			}
 		} catch (error: any) {
 			console.error(error);

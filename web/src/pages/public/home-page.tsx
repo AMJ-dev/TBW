@@ -149,13 +149,13 @@ export default function HomePage() {
 										Track cargo <ArrowRight />
 									</Button>
 								</Link>
-								<Link to="/quote">
+								<Link to="/calculate-duty">
 									<Button
 										size="lg"
 										variant="outline"
 										className="border-line bg-paper text-ink hover:bg-sand"
 									>
-										Request a quote
+										Calculate custom duties
 									</Button>
 								</Link>
 							</div>
@@ -527,8 +527,8 @@ export default function HomePage() {
 									Talk to the terminal team.
 								</h2>
 								<p className="mt-4 max-w-xl leading-7 text-sand/75">
-									Send an enquiry for a general question, or use the quote form for cargo
-									planning and service needs.
+									Send an enquiry for a general question, or use the duty calculator for
+									cargo planning and service needs.
 								</p>
 							</div>
 							<div className="flex flex-wrap gap-3 lg:justify-end">
@@ -537,13 +537,13 @@ export default function HomePage() {
 										Contact operations <ArrowRight />
 									</Button>
 								</Link>
-								<Link to="/quote">
+								<Link to="/calculate-duty">
 									<Button
 										size="lg"
 										variant="outline"
 										className="border-sand/30 bg-transparent text-sand hover:bg-sand/10"
 									>
-										Request a quote
+										Calculate custom duties
 									</Button>
 								</Link>
 							</div>

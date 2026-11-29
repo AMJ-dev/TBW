@@ -48,6 +48,13 @@
     function generate_ref($type="SHP"){
         return "TRN-".$type."-".date("Y")."-".strtoupper(bin2hex(random_bytes(6)));
     }
+    function format_currency($amount, $currency_sign = "USD") {
+        $symbols = ["USD" => "$", "NGN" => "₦"];
+        $symbol = $symbols[strtoupper($currency_sign)] ?? $currency_sign;
+        $formatted = number_format((float) $amount, 2, ".", ",");
+        $formatted = rtrim(rtrim($formatted, "0"), ".");
+        return $symbol . $formatted;
+    }
     function clean_type($name){
         $clean = preg_replace('/[^a-zA-Z0-9\s]/', '', $name);
         $words = array_filter(explode(' ', $clean));

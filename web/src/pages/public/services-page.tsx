@@ -82,9 +82,9 @@ export default function ServicesPage() {
 									closer — so trade in Abuja moves at Abuja's pace.
 								</p>
 								<div className="mt-9 flex flex-wrap gap-3">
-									<Link to="/quote">
+									<Link to="/calculate-duty">
 										<Button size="lg" className="bg-orange text-white hover:bg-orange-deep">
-											Request a quote <ArrowRight />
+											Calculate custom duties <ArrowRight />
 										</Button>
 									</Link>
 									<Link to="/contact">
@@ -275,9 +275,9 @@ export default function ServicesPage() {
 								</p>
 							</div>
 							<div className="flex flex-wrap gap-3 lg:justify-end">
-								<Link to="/quote">
+								<Link to="/calculate-duty">
 									<Button size="lg" className="bg-orange text-white hover:bg-orange-deep">
-										Request a quote <ArrowRight />
+										Calculate custom duties <ArrowRight />
 									</Button>
 								</Link>
 								<Link to="/contact">

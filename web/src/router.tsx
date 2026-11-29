@@ -10,6 +10,7 @@ const ContactPage = lazy(() => import("@/pages/public/contact-page"));
 const FaqPage = lazy(() => import("@/pages/public/faq-page"));
 const NewsPage = lazy(() => import("@/pages/public/news-page"));
 const QuotePage = lazy(() => import("@/pages/public/quote-page"));
+const CalculateDutyPage = lazy(() => import("@/pages/public/calculate-duty"));
 const ServicesPage = lazy(() => import("@/pages/public/services-page"));
 const TrackingPage = lazy(() => import("@/pages/public/tracking-page"));
 const VerifyPage = lazy(() => import("@/pages/public/verify-page"));
@@ -153,6 +154,13 @@ const PortalShipmentDetailsPage = lazy(() => import("@/pages/portal/shipment/det
 const DelegationPage = lazy(() => import("@/pages/portal/delegation"));
 const PortalUsersPage = lazy(() => import("@/pages/portal/users"));
 
+const PortalQuotesPage = lazy(() => import("@/pages/portal/quotes"));
+const PortalNewQuotePage = lazy(() => import("@/pages/portal/quotes/new"));
+const PortalQuoteDetailsPage = lazy(() => import("@/pages/portal/quotes/details"));
+
+const OperationsQuotesPage = lazy(() => import("@/pages/operations/quotes"));
+const OperationsQuoteDetailsPage = lazy(() => import("@/pages/operations/quotes/details"));
+
 const ReportsPage = lazy(() => import("@/pages/reports/"));
 const ReportsOperationsPage = lazy(() => import("@/pages/reports/operations"));
 const ReportsFinancialPage = lazy(() => import("@/pages/reports/financial"));
@@ -178,6 +186,7 @@ export default function Routers() {
 					<Route path="/faq" element={<FaqPage />} />
 					<Route path="/news" element={<NewsPage />} />
 					<Route path="/quote" element={<QuotePage />} />
+					<Route path="/calculate-duty" element={<CalculateDutyPage />} />
 					<Route path="/services" element={<ServicesPage />} />
 					<Route path="/tracking" element={<TrackingPage />} />
 					<Route path="/verify" element={<VerifyPage />} />
@@ -300,7 +309,14 @@ export default function Routers() {
 						<Route path="/operations/overstay" element={<OperationsOverstayPage />}/>
 						<Route path="/operations/shipments/review" element={<OperationsReviewPage />} />
 						<Route path="/operations/shipments/:id" element={<OperationsShipmentReviewPage />} />
+						
+						<Route path="/operations/quotes" element={<OperationsQuotesPage />} />	
+						<Route path="/operations/quotes/:id" element={<OperationsQuoteDetailsPage />} />
 
+						<Route path="/portal/quotes" element={<PortalQuotesPage />} />
+						<Route path="/portal/quotes/new" element={<PortalNewQuotePage />} />		
+						<Route path="/portal/quotes/:id" element={<PortalQuoteDetailsPage />} />
+						
 						<Route path="/portal" element={<PortalDashboardPage />} />
 						<Route path="/portal/dashboard" element={<PortalDashboardPage />} />
 						<Route path="/portal/cargo" element={<CargoPage />} />

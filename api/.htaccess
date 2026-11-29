@@ -32,6 +32,7 @@ RewriteRule ^auth/change-password/$ src/profile/change-password.php [NC]
 RewriteRule ^auth/profile/update/$ src/profile/update.php [NC]
 RewriteRule ^auth/profile/avatar/$ src/profile/avatar.php [NC]
 RewriteRule ^logout/$ src/profile/logout.php [NC]
+RewriteRule ^customs-duty/estimate/$ src/customs-duty/estimate.php [NC]
 
 RewriteRule ^auth/mfa/setup/init/$ src/mfa/init.php [NC]
 RewriteRule ^auth/mfa/setup/verify/$ src/mfa/verify.php [NC]
@@ -126,6 +127,15 @@ RewriteRule ^operations/shipments/review/$ src/shipment/review.php [NC]
 
 RewriteRule ^operator/shipment/transition/$ src/shipment/transition.php [NC]
 RewriteRule ^operations/shipment/([0-9a-zA-Z-]+)/$ src/shipment/op-details.php?id=$1 [NC]
+
+RewriteRule ^operations/quotes/$ src/operations-quotes/all.php [NC]
+RewriteRule ^operations/quotes/save/$ src/operations-quotes/save.php [NC]
+RewriteRule ^operations/quotes/([0-9a-zA-Z-]+)/$ src/operations-quotes/details.php?id=$1 [NC]
+
+RewriteRule ^portal/quotes/$ src/portal-quotes/all.php [NC]
+RewriteRule ^portal/quotes/save/$ src/portal-quotes/save.php [NC]
+RewriteRule ^portal/quotes/reply/$ src/portal-quotes/reply.php [NC]
+RewriteRule ^portal/quotes/([0-9a-zA-Z-]+)/$ src/portal-quotes/details.php?id=$1 [NC]
 
 RewriteRule ^operations/inventory/$ src/inventory/all.php [NC]
 RewriteRule ^operations/inventory/note/$ src/inventory/note.php [NC]

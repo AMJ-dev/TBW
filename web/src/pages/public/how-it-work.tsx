@@ -359,13 +359,13 @@ export default function HowItWorksPage() {
 											Explore 7-stage protocol <ArrowDown />
 										</Button>
 									</a>
-									<Link to="/quote">
+									<Link to="/calculate-duty">
 										<Button
 											size="lg"
 											variant="outline"
 											className="border-line bg-paper text-ink hover:bg-sand"
 										>
-											Request a quote
+											Calculate custom duties
 										</Button>
 									</Link>
 								</div>
@@ -721,18 +721,18 @@ export default function HowItWorksPage() {
 								</p>
 							</div>
 							<div className="flex flex-wrap gap-3 lg:justify-end">
-								<Link to="/quote">
+								<Link to="/calculate-duty">
 									<Button size="lg" className="bg-orange text-white hover:bg-orange-deep">
 										Speak with clearance coordination <ArrowRight />
 									</Button>
 								</Link>
-								<Link to="/services">
+								<Link to="/calculate-duty">
 									<Button
 										size="lg"
 										variant="outline"
 										className="border-sand/30 bg-transparent text-sand hover:bg-sand/10"
 									>
-										Request tariff schedule
+										Calculate custom duties
 									</Button>
 								</Link>
 							</div>

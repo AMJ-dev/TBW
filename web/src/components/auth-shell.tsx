@@ -9,7 +9,7 @@ import {
     HelpCircle, LayoutDashboard, LogOut, Menu, ClockAlert, ArrowLeftRight,
     PackageCheck, Package, QrCode, Search, Settings, ShieldCheck,
     Truck, User, UsersRound, Warehouse, X, Container,
-    CarFront, CreditCard, ReceiptText, UserRoundCheck, Users, BookOpen,
+    CarFront, CreditCard, CircleDollarSign, UserRoundCheck, Users, BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -175,6 +175,7 @@ const systemMenu = [
         title: "Operations",
         items: [
             { label: "Dashboard", to: "/operations/dashboard", icon: LayoutDashboard },
+            { label: "Quotes", to: "/operations/quotes", icon: CircleDollarSign },
             { label: "Manifest Intake", to: "/operations/manifest", icon: FileSpreadsheet },
             { label: "Manifest Review", to: "/operations/manifests/review", icon: ClipboardCheck },
             { label: "Declaration Review", to: "/operations/shipments/review", icon: ClipboardCheck },
@@ -232,6 +233,7 @@ const organisationMenu = [
     {
         title: "Cargo Management",
         items: [
+            { label: "Quotes", to: "/portal/quotes", icon: CircleDollarSign },
             { label: "My Shipments", to: "/portal/shipments", icon: Package },
             { label: "Direct Intake Requests", to: "/portal/direct-intake", icon: Container },
             { label: "Documents", to: "/portal/documents", icon: FileText },

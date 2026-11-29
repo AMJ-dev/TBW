@@ -43,8 +43,8 @@ export default function ContactPage() {
 								<span className="text-orange">cargo requirement.</span>
 							</h1>
 							<p className="mt-5 max-w-lg leading-7 text-ink-soft">
-								Use this enquiry form for general questions. For pricing and service
-								planning, use the detailed quote request. TRÏNŪ brings the port closer — so
+								Use this enquiry form for general questions. For duty estimates and service
+								planning, use the duty calculator. TRÏNŪ brings the port closer — so
 								trade in Abuja moves at Abuja's pace.
 							</p>
 
@@ -89,14 +89,14 @@ export default function ContactPage() {
 									</p>
 								</div>
 								<p className="mt-3 font-display text-xl font-bold text-sand">
-									For pricing and service planning, use the quote form.
+									For duty estimates and service planning, use the duty calculator.
 								</p>
 								<p className="mt-2 text-sm leading-6 text-sand/75">
-									Share cargo, timing, and service needs to preview the quote workflow.
+									Share cargo, timing, and service needs to preview the duty estimate workflow.
 								</p>
-								<Link to="/quote">
+								<Link to="/calculate-duty">
 									<Button className="mt-5 bg-orange text-white hover:bg-orange-deep">
-										Request a quote <ArrowRight />
+										Calculate custom duties <ArrowRight />
 									</Button>
 								</Link>
 							</div>
