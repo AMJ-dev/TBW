@@ -34,7 +34,7 @@ const footerLinks = {
 		["How it works", "/how-it-works"],
 		["Track cargo", "/tracking"],
 		["Verify document", "/verify"],
-		["Request a quote", "/quote"],
+		["Calculate customs duties", "/calculate-duty"],
 		["Compliance", "/compliance"],
 	],
 	Audiences: [

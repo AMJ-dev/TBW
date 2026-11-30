@@ -21,9 +21,9 @@ export default function CargoPageRoute() {
 				title="Cargo under your account."
 				detail="Search across terminal references, containers, bills of lading, and current obligations."
 				actions={
-					<Link to="/quote">
+					<Link to="/calculate-duty">
 						<Button className="bg-orange text-white hover:bg-orange-deep">
-							Request a quote <ArrowRight />
+							Calculate customs duties <ArrowRight />
 						</Button>
 					</Link>
 				}

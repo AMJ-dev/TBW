@@ -53,10 +53,10 @@ const seoByPath: Record<string, { title: string; description: string }> = {
 		description:
 			"Quick guidance for tracking, storage, documents, gate appointments, and release coordination across the TRÏNŪ bonded terminal.",
 	},
-	"/quote": {
-		title: "Request a Quote | TRÏNŪ",
+	"/calculate-duty": {
+		title: "Calculate Customs Duties | TRÏNŪ",
 		description:
-			"Tell us what needs to move through TRÏNŪ. Six guided steps, saved locally in this prototype.",
+			"Estimate your customs import duty before your goods arrive. Search HS codes, enter quantities and item values, and get an estimated duty breakdown in minutes.",
 	},
 	"/compliance": {
 		title: "Customs & Compliance | TRÏNŪ",

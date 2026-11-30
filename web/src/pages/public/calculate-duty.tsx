@@ -140,7 +140,6 @@ export default function CustomsDutyCalculatorPage() {
     for (let index = 0; index < items.length; index += 1) {
       const item = items[index]!;
 
-
       if (!item.customs_tariff_id || !item.hs_code) {
         toast.error(`Select an HS code for item ${index + 1}.`);
         return;
@@ -163,12 +162,12 @@ export default function CustomsDutyCalculatorPage() {
         return;
       }
 
-        const email = customerEmail.trim();
+      const email = customerEmail.trim();
 
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
         toast.error("Enter a valid email address.");
         return;
-        }
+      }
     }
 
     setCalculating(true);
@@ -176,33 +175,41 @@ export default function CustomsDutyCalculatorPage() {
     setEstimateError("");
 
     try {
-        const formData = new FormData();
+      const formData = new FormData();
 
-        formData.append("currency", currency);
-        formData.append("send_email", sendEmail ? "true" : "false");
-        formData.append("customer_name", customerName);
-        formData.append("customer_email", customerEmail);
-        formData.append("items", JSON.stringify(items.map((item) => ({
-        customs_tariff_id: item.customs_tariff_id,
-        hs_code: item.hs_code,
-        quantity: Number(item.quantity),
-        unit_value: Number(item.unit_value),
-        }))));
+      formData.append("currency", currency);
+      formData.append("send_email", sendEmail ? "true" : "false");
+      formData.append("customer_name", customerName);
+      formData.append("customer_email", customerEmail);
+      formData.append(
+        "items",
+        JSON.stringify(
+          items.map((item) => ({
+            customs_tariff_id: item.customs_tariff_id,
+            hs_code: item.hs_code,
+            quantity: Number(item.quantity),
+            unit_value: Number(item.unit_value),
+          })),
+        ),
+      );
 
-        const response = await http.post("/customs-duty/estimate/", formData);
-        const resp = response.data as Resp;
+      const response = await http.post("/customs-duty/estimate/", formData);
+      const resp = response.data as Resp;
 
-        if (resp.error) throw new Error(String(resp.data || "Could not calculate the customs duty estimate."));
+      if (resp.error)
+        throw new Error(
+          String(resp.data || "Could not calculate the customs duty estimate."),
+        );
 
-        const result =
-            resp.code && typeof resp.code === "object"
-            ? (resp.code as EstimateResult)
-            : resp.data && typeof resp.data === "object"
-                ? (resp.data as EstimateResult)
-                : {};
+      const result =
+        resp.code && typeof resp.code === "object"
+          ? (resp.code as EstimateResult)
+          : resp.data && typeof resp.data === "object"
+            ? (resp.data as EstimateResult)
+            : {};
 
       setEstimate(result);
-      toast.success("Customs duty estimate calculated.");
+      toast.success("Estimated customs duty calculated.");
     } catch (error) {
       const message =
         error instanceof Error
@@ -233,15 +240,16 @@ export default function CustomsDutyCalculatorPage() {
           />
           <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:py-16 lg:grid-cols-[1fr_300px] lg:items-end lg:px-8">
             <div className="max-w-3xl">
-              <PublicKicker>Customs duty calculator</PublicKicker>
+              <PublicKicker>Estimated customs duty calculator</PublicKicker>
               <h1 className="mt-4 font-display text-4xl font-bold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-6xl">
-                Understand your import costs
+                Estimate the customs duty on your imports
                 <span className="text-orange"> before you ship.</span>
               </h1>
               <p className="mt-5 max-w-2xl text-sm leading-7 text-ink-soft sm:text-base">
                 Search for your goods, enter their quantity and unit value, and
-                get an estimated import duty. You can calculate costs before
-                you have a container, vessel or shipment booking.
+                get an estimated customs duty for your consignment. You can
+                estimate costs before you have a container, vessel or shipment
+                booking.
               </p>
               <div className="mt-7 flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-2 rounded-full border border-line bg-sand px-3.5 py-2 text-xs font-medium text-ink">
@@ -271,9 +279,7 @@ export default function CustomsDutyCalculatorPage() {
                   </p>
                 </div>
                 <div className="rounded-xl bg-paper p-4">
-                  <p className="text-2xl font-bold text-orange">
-                    {currency}
-                  </p>
+                  <p className="text-2xl font-bold text-orange">{currency}</p>
                   <p className="mt-1 text-xs text-ink-soft">Selected currency</p>
                 </div>
               </div>
@@ -299,7 +305,7 @@ export default function CustomsDutyCalculatorPage() {
                         Estimate preferences
                       </h2>
                       <p className="mt-0.5 text-xs text-ink-soft">
-                        Choose one currency for every item in this calculation.
+                        Choose one currency for every item in this estimate.
                       </p>
                     </div>
                   </div>
@@ -346,10 +352,11 @@ export default function CustomsDutyCalculatorPage() {
                       Step 1
                     </p>
                     <h2 className="mt-1 font-display text-xl font-bold text-ink">
-                      Add your goods
+                      Add goods to estimate duty on
                     </h2>
                     <p className="mt-1 text-sm text-ink-soft">
-                      Add a separate line for each type of product.
+                      Add a separate line for each type of product. Duty is
+                      estimated per HS code.
                     </p>
                   </div>
                   <Button
@@ -494,11 +501,11 @@ export default function CustomsDutyCalculatorPage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <h2 className="font-display text-lg font-bold text-ink">
-                        Receive your estimate by email
+                        Receive your estimated duty by email
                       </h2>
                       <p className="mt-1 text-sm leading-6 text-ink-soft">
-                        Optional. We can send the calculation and item breakdown
-                        to your inbox.
+                        Optional. We can send the estimated customs duty and item
+                        breakdown to your inbox.
                       </p>
                     </div>
                     <label className="relative mt-1 inline-flex shrink-0 cursor-pointer items-center">
@@ -541,8 +548,8 @@ export default function CustomsDutyCalculatorPage() {
                         />
                       </label>
                       <p className="text-xs leading-5 text-ink-soft sm:col-span-2">
-                        Your details will only be used to deliver this customs
-                        duty estimate.
+                        Your details will only be used to deliver this estimated
+                        customs duty.
                       </p>
                     </div>
                   )}
@@ -553,10 +560,11 @@ export default function CustomsDutyCalculatorPage() {
                 <div className="flex items-start gap-3">
                   <Info size={17} className="mt-0.5 shrink-0 text-orange" />
                   <p className="text-xs leading-5 text-ink-soft">
-                    This is an estimate of import duty only. Final customs
+                    This is an estimate of customs duty only. Final customs
                     assessments may differ based on customs valuation,
                     exchange rates, exemptions, VAT, levies and other statutory
-                    charges.
+                    charges. The Nigeria Customs Service retains sole authority
+                    over final duty and valuation.
                   </p>
                 </div>
               </div>
@@ -570,12 +578,12 @@ export default function CustomsDutyCalculatorPage() {
                 {calculating ? (
                   <>
                     <span className="mr-2 size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                    Calculating your estimate...
+                    Calculating your estimated duty...
                   </>
                 ) : (
                   <>
                     <Calculator className="mr-2 size-5" />
-                    Calculate customs duty
+                    Calculate estimated customs duty
                   </>
                 )}
               </Button>
@@ -590,7 +598,7 @@ export default function CustomsDutyCalculatorPage() {
                     </span>
                     <div>
                       <h2 className="font-display font-bold text-ink">
-                        Estimate summary
+                        Estimated duty summary
                       </h2>
                       <p className="text-xs text-ink-soft">
                         Updates as you add goods
@@ -619,7 +627,7 @@ export default function CustomsDutyCalculatorPage() {
                   </div>
                   <p className="mt-4 text-xs leading-5 text-ink-soft">
                     This is the combined value of all goods entered above. The
-                    final duty estimate will appear here after calculation.
+                    estimated customs duty will appear here after calculation.
                   </p>
                 </div>
               </section>
@@ -627,7 +635,7 @@ export default function CustomsDutyCalculatorPage() {
               {estimateError && (
                 <section className="rounded-2xl border border-carmine/30 bg-carmine/5 p-5">
                   <p className="text-sm font-semibold text-ink">
-                    Calculation unavailable
+                    Estimate unavailable
                   </p>
                   <p className="mt-2 text-xs leading-5 text-ink-soft">
                     {estimateError}
@@ -640,7 +648,9 @@ export default function CustomsDutyCalculatorPage() {
                   <div className="bg-orange/10 px-5 py-4">
                     <div className="flex items-center gap-2 text-orange-deep">
                       <CheckCircle2 size={18} />
-                      <p className="text-sm font-bold">Estimate calculated</p>
+                      <p className="text-sm font-bold">
+                        Estimated customs duty calculated
+                      </p>
                     </div>
                     {estimate.reference && (
                       <p className="mt-2 text-xs text-ink-soft">
@@ -654,7 +664,7 @@ export default function CustomsDutyCalculatorPage() {
 
                   <div className="p-5">
                     <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-soft">
-                      Total estimated customs duty
+                      Estimated customs duty
                     </p>
                     {estimatedDuty !== null ? (
                       <p className="mt-2 break-words font-display text-3xl font-bold tracking-tight text-orange-deep">
@@ -684,7 +694,9 @@ export default function CustomsDutyCalculatorPage() {
 
                     {estimate.total_taxes !== undefined && (
                       <div className="mt-4 flex justify-between gap-3 border-t border-line pt-3 text-sm">
-                        <span className="text-ink-soft">Other taxes and levies</span>
+                        <span className="text-ink-soft">
+                          Other taxes and levies
+                        </span>
                         <span className="font-semibold text-ink">
                           {format_currency(
                             Number(estimate.total_taxes),
@@ -696,7 +708,9 @@ export default function CustomsDutyCalculatorPage() {
 
                     {estimate.total_charges !== undefined && (
                       <div className="mt-3 flex justify-between gap-3 border-t border-line pt-3 text-sm">
-                        <span className="text-ink-soft">Total estimated charges</span>
+                        <span className="text-ink-soft">
+                          Total estimated charges
+                        </span>
                         <span className="font-bold text-ink">
                           {format_currency(
                             Number(estimate.total_charges),
@@ -709,7 +723,7 @@ export default function CustomsDutyCalculatorPage() {
                     {estimate.items && estimate.items.length > 0 && (
                       <div className="mt-5 border-t border-line pt-5">
                         <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-soft">
-                          Item breakdown
+                          Duty breakdown by item
                         </p>
                         <div className="mt-3 space-y-3">
                           {estimate.items.map((result, index) => (
@@ -738,7 +752,7 @@ export default function CustomsDutyCalculatorPage() {
                                 undefined && (
                                 <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
                                   <span className="text-xs text-ink-soft">
-                                    Estimated duty
+                                    Estimated customs duty
                                   </span>
                                   <span className="text-sm font-bold text-ink">
                                     {format_currency(
@@ -755,6 +769,11 @@ export default function CustomsDutyCalculatorPage() {
                         </div>
                       </div>
                     )}
+
+                    <p className="mt-5 border-t border-line pt-4 text-[11px] leading-5 text-ink-soft">
+                      Estimate only. Final customs duty is determined by the
+                      Nigeria Customs Service after valuation and examination.
+                    </p>
                   </div>
                 </section>
               )}

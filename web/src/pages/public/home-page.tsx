@@ -1,6 +1,7 @@
 import { Link } from "@/components/router-link";
 import {
 	ArrowRight,
+	Calculator,
 	ClipboardCheck,
 	FileCheck2,
 	PackageCheck,
@@ -277,6 +278,87 @@ export default function HomePage() {
 								</Button>
 							</Link>
 						</form>
+					</div>
+				</section>
+
+
+				<section className="border-b border-line bg-paper">
+					<div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-[.9fr_1.1fr] lg:items-center lg:px-8 lg:py-20">
+						<div>
+							<p className="font-mono text-[12px] font-bold uppercase tracking-[0.18em] text-orange">
+								Customs duty calculator
+							</p>
+							<h2 className="mt-3 max-w-xl font-display text-3xl font-bold leading-tight text-ink sm:text-4xl">
+								Know your estimated import duty before your goods arrive.
+							</h2>
+							<p className="mt-5 max-w-xl text-base leading-7 text-ink-soft">
+								Planning an import or checking the cost of bringing goods into Nigeria?
+								Use the TRÏNŪ customs duty calculator to get an estimate using the
+								product's HS code, quantity and unit value. You do not need a container
+								number, bill of lading or vessel details to get started.
+							</p>
+							<Link to="/calculate-duty">
+								<Button size="lg" className="mt-7 bg-orange text-white hover:bg-orange-deep">
+									Calculate customs duty <ArrowRight />
+								</Button>
+							</Link>
+							<p className="mt-3 text-xs leading-5 text-ink-soft">
+								An estimate for planning purposes, not a final customs assessment or
+								payment demand.
+							</p>
+						</div>
+						<div className="rounded-2xl bg-sand p-6 ring-1 ring-line sm:p-8">
+							<div className="flex items-center gap-3 border-b border-line pb-5">
+								<div className="grid size-12 place-items-center rounded-xl bg-orange text-white">
+									<Calculator className="size-6" />
+								</div>
+								<div>
+									<h3 className="font-display text-lg font-bold text-ink">
+										How the estimate works
+									</h3>
+									<p className="mt-1 text-sm text-ink-soft">
+										A few product details are all you need.
+									</p>
+								</div>
+							</div>
+							<ol className="mt-6 space-y-5">
+								<li className="flex gap-4">
+									<span className="grid size-8 shrink-0 place-items-center rounded-full bg-paper font-mono text-xs font-bold text-orange ring-1 ring-line">01</span>
+									<div>
+										<p className="font-semibold text-ink">Find the product's HS code</p>
+										<p className="mt-1 text-sm leading-6 text-ink-soft">Search the tariff list to identify the Harmonised System code that matches your goods.</p>
+									</div>
+								</li>
+								<li className="flex gap-4">
+									<span className="grid size-8 shrink-0 place-items-center rounded-full bg-paper font-mono text-xs font-bold text-orange ring-1 ring-line">02</span>
+									<div>
+										<p className="font-semibold text-ink">Enter quantity and unit value</p>
+										<p className="mt-1 text-sm leading-6 text-ink-soft">Add how many units you are importing and the value of one unit.</p>
+									</div>
+								</li>
+								<li className="flex gap-4">
+									<span className="grid size-8 shrink-0 place-items-center rounded-full bg-paper font-mono text-xs font-bold text-orange ring-1 ring-line">03</span>
+									<div>
+										<p className="font-semibold text-ink">Choose your currency</p>
+										<p className="mt-1 text-sm leading-6 text-ink-soft">Select the currency for the values you entered so the estimate is calculated consistently.</p>
+									</div>
+								</li>
+								<li className="flex gap-4">
+									<span className="grid size-8 shrink-0 place-items-center rounded-full bg-paper font-mono text-xs font-bold text-orange ring-1 ring-line">04</span>
+									<div>
+										<p className="font-semibold text-ink">Review your estimate</p>
+										<p className="mt-1 text-sm leading-6 text-ink-soft">See the estimated import duty and item breakdown, then optionally send the result to your email.</p>
+									</div>
+								</li>
+							</ol>
+							<div className="mt-6 rounded-xl border border-line bg-paper p-4">
+								<p className="text-xs leading-5 text-ink-soft">
+									The estimate is based on the tariff information available in the
+									calculator. Other applicable taxes, levies, fees, valuation adjustments
+									or official assessments may affect the final amount payable.
+								</p>
+							</div>
+						</div>
 					</div>
 				</section>
 

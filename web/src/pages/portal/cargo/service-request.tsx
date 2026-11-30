@@ -454,17 +454,21 @@ export default function ServiceRequestRoute() {
 						<div className="flex items-center gap-2">
 							<FileText className="size-4 text-orange" />
 							<p className="font-mono text-[10px] uppercase tracking-[0.16em] text-orange">
-								Need a different request?
+								Planning your import costs?
 							</p>
 						</div>
-						<p className="mt-3 text-[12px] leading-5 text-sand/75">
-							For pricing or service planning, use the quote form. For general questions,
-							use the enquiry form.
+						<h3 className="mt-3 font-display text-lg font-bold text-sand">
+							Estimate your customs duty before your goods arrive.
+						</h3>
+						<p className="mt-2 text-[12px] leading-5 text-sand/75">
+							Look up the HS code for each item, enter its quantity and unit value, and
+							get an itemised customs duty estimate in your chosen currency. You can get
+							started without a container number, vessel details, or bill of lading.
 						</p>
 						<div className="mt-4 flex flex-wrap gap-2">
-							<Link to="/quote">
+							<Link to="/calculate-duty">
 								<Button size="sm" className="bg-orange text-white hover:bg-carmine">
-									Request a quote <ArrowRight />
+									Calculate customs duties <ArrowRight />
 								</Button>
 							</Link>
 							<Link to="/contact">
