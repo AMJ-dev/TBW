@@ -484,13 +484,13 @@
                             <strong>Important notice</strong>
 
                             <p style='margin:8px 0 0;font-size:13px;'>
-                                This is an estimate based on the configured rates and calculation bases.
+                                This is an estimate only, based on the configured rates and calculation bases.
                                 FOB Levy and ETLS Levy are calculated on declared goods value.
                                 Port Development Levy is calculated on customs duty.
                                 VAT is calculated on declared value, customs duty and the three levies.
-                                Other statutory charges, customs valuation adjustments, exemptions and
-                                exchange-rate conversion may affect the final assessment.
-                                Final customs assessments may differ.
+                                Final amounts may differ following customs valuation, examination,
+                                exchange-rate conversion, applicable exemptions and statutory assessments.
+                                Other costs may apply as determined by the Federal Government of Nigeria.
                             </p>
                         </div>
 
