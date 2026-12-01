@@ -66,8 +66,45 @@
             }
         }
 
+        $configQuery = $conn->prepare("
+            SELECT
+                vat_rate,
+                fob_levy_rate,
+                port_development_surcharge_rate,
+                etls_levy_rate
+            FROM financial_configuration
+            WHERE config_key = :config_key
+            LIMIT 1
+        ");
+        $configQuery->execute([":config_key" => "default"]);
+        $financialConfig = $configQuery->fetch(PDO::FETCH_ASSOC);
+
+        if (!$financialConfig) {
+            throw new RuntimeException("Import charge configuration has not been set up.");
+        }
+
+        $vatRate = (float) $financialConfig["vat_rate"];
+        $fobLevyRate = (float) $financialConfig["fob_levy_rate"];
+        $portDevelopmentLevyRate = (float) $financialConfig["port_development_surcharge_rate"];
+        $etlsLevyRate = (float) $financialConfig["etls_levy_rate"];
+
+        foreach ([
+            "VAT" => $vatRate,
+            "FOB Levy" => $fobLevyRate,
+            "Port Development Levy" => $portDevelopmentLevyRate,
+            "ETLS Levy" => $etlsLevyRate
+        ] as $chargeName => $chargeRate) {
+            if (!is_finite($chargeRate) || $chargeRate < 0 || $chargeRate > 100) {
+                throw new RuntimeException($chargeName . " rate in financial configuration is invalid.");
+            }
+        }
+
         $totalDeclaredValue = 0.0;
         $totalCustomsDuty = 0.0;
+        $totalFobLevy = 0.0;
+        $totalPortDevelopmentLevy = 0.0;
+        $totalEtlsLevy = 0.0;
+        $totalVat = 0.0;
         $breakdown = [];
         $today = date("Y-m-d");
 
@@ -80,8 +117,6 @@
                 rate,
                 unit,
                 import_duty,
-                vat,
-                levy,
                 status,
                 effective_from,
                 effective_to
@@ -192,8 +227,26 @@
                 );
             }
 
+            $fobLevyAmount = round($declaredValue * ($fobLevyRate / 100), 2);
+            $portDevelopmentLevyAmount = round($dutyAmount * ($portDevelopmentLevyRate / 100), 2);
+            $etlsLevyAmount = round($declaredValue * ($etlsLevyRate / 100), 2);
+
+            $vatBase = round(
+                $declaredValue +
+                $dutyAmount +
+                $fobLevyAmount +
+                $portDevelopmentLevyAmount +
+                $etlsLevyAmount,
+                2
+            );
+            $vatAmount = round($vatBase * ($vatRate / 100), 2);
+
             $totalDeclaredValue += $declaredValue;
             $totalCustomsDuty += $dutyAmount;
+            $totalFobLevy += $fobLevyAmount;
+            $totalPortDevelopmentLevy += $portDevelopmentLevyAmount;
+            $totalEtlsLevy += $etlsLevyAmount;
+            $totalVat += $vatAmount;
 
             $breakdown[] = [
                 "hs_code" => (string) $tariff["hs_code"],
@@ -205,18 +258,46 @@
                 "rate_type" => $rateType,
                 "duty_rate" => $tariffRate,
                 "customs_duty" => $dutyAmount,
-                "vat_rate" => $tariff["vat"] !== null
-                    ? (float) $tariff["vat"]
-                    : null,
-                "levy_rate" => $tariff["levy"] !== null
-                    ? (float) $tariff["levy"]
-                    : null,
+                "fob_levy_rate" => $fobLevyRate,
+                "fob_levy" => $fobLevyAmount,
+                "port_development_levy_rate" => $portDevelopmentLevyRate,
+                "port_development_levy" => $portDevelopmentLevyAmount,
+                "etls_levy_rate" => $etlsLevyRate,
+                "etls_levy" => $etlsLevyAmount,
+                "vat_rate" => $vatRate,
+                "vat_base" => $vatBase,
+                "vat" => $vatAmount,
+                "total_estimated_charges" => round(
+                    $dutyAmount +
+                    $fobLevyAmount +
+                    $portDevelopmentLevyAmount +
+                    $etlsLevyAmount +
+                    $vatAmount,
+                    2
+                ),
                 "tariff_unit" => (string) $tariff["unit"]
             ];
         }
 
         $totalDeclaredValue = round($totalDeclaredValue, 2);
         $totalCustomsDuty = round($totalCustomsDuty, 2);
+        $totalFobLevy = round($totalFobLevy, 2);
+        $totalPortDevelopmentLevy = round($totalPortDevelopmentLevy, 2);
+        $totalEtlsLevy = round($totalEtlsLevy, 2);
+        $totalVat = round($totalVat, 2);
+
+        $totalAdditionalCharges = round(
+            $totalFobLevy +
+            $totalPortDevelopmentLevy +
+            $totalEtlsLevy +
+            $totalVat,
+            2
+        );
+
+        $totalEstimatedCharges = round(
+            $totalCustomsDuty + $totalAdditionalCharges,
+            2
+        );
 
         $emailSent = false;
         $emailMessage = null;
@@ -240,6 +321,12 @@
 
                 $formattedDeclaredValue = format_currency($totalDeclaredValue, $safeCurrency);
                 $formattedDuty = format_currency($totalCustomsDuty, $safeCurrency);
+                $formattedFobLevy = format_currency($totalFobLevy, $safeCurrency);
+                $formattedPortDevelopmentLevy = format_currency($totalPortDevelopmentLevy, $safeCurrency);
+                $formattedEtlsLevy = format_currency($totalEtlsLevy, $safeCurrency);
+                $formattedVat = format_currency($totalVat, $safeCurrency);
+                $formattedTotalAdditionalCharges = format_currency($totalAdditionalCharges, $safeCurrency);
+                $formattedTotalEstimatedCharges = format_currency($totalEstimatedCharges, $safeCurrency);
 
                 $emailRows = "";
 
@@ -271,6 +358,18 @@
                             </td>
                             <td style='padding:12px;border-bottom:1px solid #e9e2d7;text-align:right;'>
                                 <strong>" . format_currency($item["customs_duty"], $safeCurrency) . "</strong>
+                            </td>
+                            <td style='padding:12px;border-bottom:1px solid #e9e2d7;text-align:right;'>
+                                " . format_currency($item["fob_levy"], $safeCurrency) . "
+                            </td>
+                            <td style='padding:12px;border-bottom:1px solid #e9e2d7;text-align:right;'>
+                                " . format_currency($item["port_development_levy"], $safeCurrency) . "
+                            </td>
+                            <td style='padding:12px;border-bottom:1px solid #e9e2d7;text-align:right;'>
+                                " . format_currency($item["etls_levy"], $safeCurrency) . "
+                            </td>
+                            <td style='padding:12px;border-bottom:1px solid #e9e2d7;text-align:right;'>
+                                " . format_currency($item["vat"], $safeCurrency) . "
                             </td>
                         </tr>
                     ";
@@ -310,8 +409,45 @@
                                     Total estimated customs duty
                                 </p>
 
-                                <h1 style='margin:0;color:#E69B27;font-size:30px;'>
+                                <h2 style='margin:0;color:#222;font-size:24px;'>
                                     {$formattedDuty}
+                                </h2>
+                            </div>
+
+                            <div style='border-top:1px solid #E9DCC8;padding-top:15px;margin-top:15px;'>
+                                <p style='margin:0 0 8px;color:#777;font-size:13px;'>
+                                    Additional estimated charges
+                                </p>
+                                <table style='width:100%;border-collapse:collapse;font-size:13px;'>
+                                    <tr>
+                                        <td style='padding:5px 0;'>FOB Levy ({$fobLevyRate}%)</td>
+                                        <td style='padding:5px 0;text-align:right;'>{$formattedFobLevy}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style='padding:5px 0;'>Port Development Levy ({$portDevelopmentLevyRate}%)</td>
+                                        <td style='padding:5px 0;text-align:right;'>{$formattedPortDevelopmentLevy}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style='padding:5px 0;'>ETLS Levy ({$etlsLevyRate}%)</td>
+                                        <td style='padding:5px 0;text-align:right;'>{$formattedEtlsLevy}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style='padding:5px 0;'>VAT ({$vatRate}%)</td>
+                                        <td style='padding:5px 0;text-align:right;'>{$formattedVat}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style='padding:8px 0;border-top:1px solid #E9DCC8;'><strong>Total additional charges</strong></td>
+                                        <td style='padding:8px 0;border-top:1px solid #E9DCC8;text-align:right;'><strong>{$formattedTotalAdditionalCharges}</strong></td>
+                                    </tr>
+                                </table>
+                            </div>
+
+                            <div style='border-top:2px solid #E69B27;padding-top:15px;margin-top:15px;'>
+                                <p style='margin:0 0 5px;color:#777;font-size:13px;'>
+                                    Total estimated import charges
+                                </p>
+                                <h1 style='margin:0;color:#E69B27;font-size:30px;'>
+                                    {$formattedTotalEstimatedCharges}
                                 </h1>
                             </div>
 
@@ -331,6 +467,10 @@
                                         <th style='padding:12px;text-align:right;'>Declared Value</th>
                                         <th style='padding:12px;text-align:center;'>Duty Rate</th>
                                         <th style='padding:12px;text-align:right;'>Duty</th>
+                                        <th style='padding:12px;text-align:right;'>FOB Levy</th>
+                                        <th style='padding:12px;text-align:right;'>Port Development Levy</th>
+                                        <th style='padding:12px;text-align:right;'>ETLS Levy</th>
+                                        <th style='padding:12px;text-align:right;'>VAT</th>
                                     </tr>
                                 </thead>
 
@@ -344,10 +484,12 @@
                             <strong>Important notice</strong>
 
                             <p style='margin:8px 0 0;font-size:13px;'>
-                                This is an estimate of import duty only.
-                                VAT, levies, excise, other statutory charges,
-                                customs valuation adjustments and exchange-rate
-                                conversion are not included.
+                                This is an estimate based on the configured rates and calculation bases.
+                                FOB Levy and ETLS Levy are calculated on declared goods value.
+                                Port Development Levy is calculated on customs duty.
+                                VAT is calculated on declared value, customs duty and the three levies.
+                                Other statutory charges, customs valuation adjustments, exemptions and
+                                exchange-rate conversion may affect the final assessment.
                                 Final customs assessments may differ.
                             </p>
                         </div>
@@ -389,10 +531,35 @@
             "total_customs_duty" => $totalCustomsDuty,
             "estimated_duty" => $totalCustomsDuty,
             "total_duty" => $totalCustomsDuty,
+            "charges" => [
+                "fob_levy" => [
+                    "rate" => $fobLevyRate,
+                    "basis" => "declared_value",
+                    "amount" => $totalFobLevy
+                ],
+                "port_development_levy" => [
+                    "rate" => $portDevelopmentLevyRate,
+                    "basis" => "customs_duty",
+                    "amount" => $totalPortDevelopmentLevy
+                ],
+                "etls_levy" => [
+                    "rate" => $etlsLevyRate,
+                    "basis" => "declared_value",
+                    "amount" => $totalEtlsLevy
+                ],
+                "vat" => [
+                    "rate" => $vatRate,
+                    "basis" => "declared_value_plus_duty_and_levies",
+                    "amount" => $totalVat
+                ],
+                "total_additional_charges" => $totalAdditionalCharges
+            ],
+            "total_additional_charges" => $totalAdditionalCharges,
+            "total_estimated_charges" => $totalEstimatedCharges,
             "items" => $breakdown,
             "email_sent" => $emailSent,
             "email_message" => $emailMessage,
-            "message" => "Import duty estimate only. VAT, levies, excise, other statutory charges, customs valuation adjustments and exchange-rate conversion are not included."
+            "message" => "Estimate based on configured rates: FOB Levy and ETLS Levy on declared value, Port Development Levy on customs duty, and VAT on declared value plus customs duty and levies. Other statutory charges, customs valuation adjustments, exemptions and exchange-rate conversion may affect the final assessment."
         ];
 
         echo json_encode([

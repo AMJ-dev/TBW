@@ -33,14 +33,29 @@ type DutyItem = {
   unit_value: string;
 };
 
+type EstimateCharge = {
+  rate?: number | string;
+  basis?: string;
+  amount?: number | string;
+};
+
 type EstimateResult = {
   reference?: string;
   currency?: string;
+  total_declared_value?: number | string;
   total_customs_duty?: number | string;
   estimated_duty?: number | string;
   total_duty?: number | string;
-  total_taxes?: number | string;
+  total_additional_charges?: number | string;
+  total_estimated_charges?: number | string;
   total_charges?: number | string;
+  charges?: {
+    fob_levy?: EstimateCharge;
+    port_development_levy?: EstimateCharge;
+    etls_levy?: EstimateCharge;
+    vat?: EstimateCharge;
+    total_additional_charges?: number | string;
+  };
   message?: string;
   email_sent?: boolean;
   email_message?: string | null;
@@ -51,7 +66,16 @@ type EstimateResult = {
     customs_value?: number | string;
     customs_duty?: number | string;
     duty_amount?: number | string;
-    total_tax?: number | string;
+    fob_levy_rate?: number | string;
+    fob_levy?: number | string;
+    port_development_levy_rate?: number | string;
+    port_development_levy?: number | string;
+    etls_levy_rate?: number | string;
+    etls_levy?: number | string;
+    vat_rate?: number | string;
+    vat_base?: number | string;
+    vat?: number | string;
+    total_estimated_charges?: number | string;
   }>;
 };
 
@@ -73,14 +97,25 @@ function getEstimateAmount(result: EstimateResult | null) {
   if (!result) return null;
 
   const amount =
+    result.total_estimated_charges ??
+    result.total_charges ??
     result.total_customs_duty ??
     result.estimated_duty ??
     result.total_duty;
-
+    
   if (amount === undefined || amount === null || amount === "") return null;
 
   const parsed = Number(amount);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function getChargeAmount(charge?: EstimateCharge) {
+  if (charge?.amount === undefined || charge.amount === null || charge.amount === "") {
+    return null;
+  }
+
+  const amount = Number(charge.amount);
+  return Number.isFinite(amount) ? amount : null;
 }
 
 export default function CustomsDutyCalculatorPage() {
@@ -225,6 +260,21 @@ export default function CustomsDutyCalculatorPage() {
 
   const estimatedDuty = getEstimateAmount(estimate);
   const estimateCurrency = estimate?.currency || currency;
+  const customsDutyAmount = Number(
+    estimate?.total_customs_duty ??
+    estimate?.estimated_duty ??
+    estimate?.total_duty ??
+    0,
+  );
+  const fobLevyAmount = getChargeAmount(estimate?.charges?.fob_levy);
+  const portDevelopmentAmount = getChargeAmount(estimate?.charges?.port_development_levy);
+  const etlsLevyAmount = getChargeAmount(estimate?.charges?.etls_levy);
+  const vatAmount = getChargeAmount(estimate?.charges?.vat);
+  const additionalChargesAmount = Number(
+    estimate?.total_additional_charges ??
+    estimate?.charges?.total_additional_charges ??
+    0,
+  );
 
   return (
     <PublicFrame>
@@ -560,10 +610,11 @@ export default function CustomsDutyCalculatorPage() {
                 <div className="flex items-start gap-3">
                   <Info size={17} className="mt-0.5 shrink-0 text-orange" />
                   <p className="text-xs leading-5 text-ink-soft">
-                    This is an estimate of customs duty only. Final customs
-                    assessments may differ based on customs valuation,
-                    exchange rates, exemptions, VAT, levies and other statutory
-                    charges. The Nigeria Customs Service retains sole authority
+                    This is an estimate based on the goods and values entered.
+                    Final assessments may differ based on customs valuation,
+                    exchange rates, exemptions and applicable statutory charges.
+                    Other costs may apply as determined by the Federal Government
+                    of Nigeria. The Nigeria Customs Service retains sole authority
                     over final duty and valuation.
                   </p>
                 </div>
@@ -664,7 +715,7 @@ export default function CustomsDutyCalculatorPage() {
 
                   <div className="p-5">
                     <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-soft">
-                      Estimated customs duty
+                      Total estimated import charges
                     </p>
                     {estimatedDuty !== null ? (
                       <p className="mt-2 break-words font-display text-3xl font-bold tracking-tight text-orange-deep">
@@ -676,6 +727,71 @@ export default function CustomsDutyCalculatorPage() {
                           "The estimate was returned successfully. See the breakdown below."}
                       </p>
                     )}
+                    <div className="mt-4 rounded-xl border border-line bg-sand px-3.5 py-3">
+                      <div className="flex items-start gap-2.5">
+                        <Info size={15} className="mt-0.5 shrink-0 text-orange" />
+                        <p className="text-[11px] leading-5 text-ink-soft">
+                          Estimate only. Final customs duty and applicable charges
+                          are determined by the Nigeria Customs Service after
+                          valuation and examination. Other costs may apply as
+                          determined by the Federal Government of Nigeria.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-5 space-y-3 border-t border-line pt-4">
+                      <div className="flex items-center justify-between gap-3 text-sm">
+                        <span className="text-ink-soft">Customs duty</span>
+                        <span className="font-semibold text-ink">
+                          {format_currency(customsDutyAmount, estimateCurrency)}
+                        </span>
+                      </div>
+                      {fobLevyAmount !== null && (
+                        <div className="flex items-center justify-between gap-3 text-sm">
+                          <span className="text-ink-soft">
+                            FOB Levy{estimate.charges?.fob_levy?.rate !== undefined ? ` (${estimate.charges.fob_levy.rate}%)` : ""}
+                          </span>
+                          <span className="font-semibold text-ink">
+                            {format_currency(fobLevyAmount, estimateCurrency)}
+                          </span>
+                        </div>
+                      )}
+                      {portDevelopmentAmount !== null && (
+                        <div className="flex items-center justify-between gap-3 text-sm">
+                          <span className="text-ink-soft">
+                            Port Development Levy{estimate.charges?.port_development_levy?.rate !== undefined ? ` (${estimate.charges.port_development_levy.rate}%)` : ""}
+                          </span>
+                          <span className="font-semibold text-ink">
+                            {format_currency(portDevelopmentAmount, estimateCurrency)}
+                          </span>
+                        </div>
+                      )}
+                      {etlsLevyAmount !== null && (
+                        <div className="flex items-center justify-between gap-3 text-sm">
+                          <span className="text-ink-soft">
+                            ETLS Levy{estimate.charges?.etls_levy?.rate !== undefined ? ` (${estimate.charges.etls_levy.rate}%)` : ""}
+                          </span>
+                          <span className="font-semibold text-ink">
+                            {format_currency(etlsLevyAmount, estimateCurrency)}
+                          </span>
+                        </div>
+                      )}
+                      {vatAmount !== null && (
+                        <div className="flex items-center justify-between gap-3 text-sm">
+                          <span className="text-ink-soft">
+                            VAT{estimate.charges?.vat?.rate !== undefined ? ` (${estimate.charges.vat.rate}%)` : ""}
+                          </span>
+                          <span className="font-semibold text-ink">
+                            {format_currency(vatAmount, estimateCurrency)}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
+                        <span className="text-ink-soft">Total additional charges</span>
+                        <span className="font-semibold text-ink">
+                          {format_currency(additionalChargesAmount, estimateCurrency)}
+                        </span>
+                      </div>
+                    </div>
 
                     {estimate.email_message && (
                       <div
@@ -692,30 +808,11 @@ export default function CustomsDutyCalculatorPage() {
                       </div>
                     )}
 
-                    {estimate.total_taxes !== undefined && (
+                    {estimate.total_declared_value !== undefined && (
                       <div className="mt-4 flex justify-between gap-3 border-t border-line pt-3 text-sm">
-                        <span className="text-ink-soft">
-                          Other taxes and levies
-                        </span>
+                        <span className="text-ink-soft">Total declared value</span>
                         <span className="font-semibold text-ink">
-                          {format_currency(
-                            Number(estimate.total_taxes),
-                            estimateCurrency,
-                          )}
-                        </span>
-                      </div>
-                    )}
-
-                    {estimate.total_charges !== undefined && (
-                      <div className="mt-3 flex justify-between gap-3 border-t border-line pt-3 text-sm">
-                        <span className="text-ink-soft">
-                          Total estimated charges
-                        </span>
-                        <span className="font-bold text-ink">
-                          {format_currency(
-                            Number(estimate.total_charges),
-                            estimateCurrency,
-                          )}
+                          {format_currency(Number(estimate.total_declared_value), estimateCurrency)}
                         </span>
                       </div>
                     )}
@@ -723,7 +820,7 @@ export default function CustomsDutyCalculatorPage() {
                     {estimate.items && estimate.items.length > 0 && (
                       <div className="mt-5 border-t border-line pt-5">
                         <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-soft">
-                          Duty breakdown by item
+                          Charges breakdown by item
                         </p>
                         <div className="mt-3 space-y-3">
                           {estimate.items.map((result, index) => (
@@ -748,32 +845,63 @@ export default function CustomsDutyCalculatorPage() {
                                   </span>
                                 )}
                               </div>
-                              {(result.customs_duty ?? result.duty_amount) !==
-                                undefined && (
-                                <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
-                                  <span className="text-xs text-ink-soft">
-                                    Estimated customs duty
-                                  </span>
-                                  <span className="text-sm font-bold text-ink">
-                                    {format_currency(
-                                      Number(
-                                        result.customs_duty ?? result.duty_amount,
-                                      ),
-                                      estimateCurrency,
-                                    )}
-                                  </span>
-                                </div>
-                              )}
+                              <div className="mt-3 space-y-2 border-t border-line pt-3">
+                                {(result.customs_duty ?? result.duty_amount) !== undefined && (
+                                  <div className="flex items-center justify-between gap-3">
+                                    <span className="text-xs text-ink-soft">Customs duty</span>
+                                    <span className="text-xs font-semibold text-ink">
+                                      {format_currency(Number(result.customs_duty ?? result.duty_amount), estimateCurrency)}
+                                    </span>
+                                  </div>
+                                )}
+                                {result.fob_levy !== undefined && (
+                                  <div className="flex items-center justify-between gap-3">
+                                    <span className="text-xs text-ink-soft">FOB Levy</span>
+                                    <span className="text-xs font-semibold text-ink">
+                                      {format_currency(Number(result.fob_levy), estimateCurrency)}
+                                    </span>
+                                  </div>
+                                )}
+                                {result.port_development_levy !== undefined && (
+                                  <div className="flex items-center justify-between gap-3">
+                                    <span className="text-xs text-ink-soft">Port Development Levy</span>
+                                    <span className="text-xs font-semibold text-ink">
+                                      {format_currency(Number(result.port_development_levy), estimateCurrency)}
+                                    </span>
+                                  </div>
+                                )}
+                                {result.etls_levy !== undefined && (
+                                  <div className="flex items-center justify-between gap-3">
+                                    <span className="text-xs text-ink-soft">ETLS Levy</span>
+                                    <span className="text-xs font-semibold text-ink">
+                                      {format_currency(Number(result.etls_levy), estimateCurrency)}
+                                    </span>
+                                  </div>
+                                )}
+                                {result.vat !== undefined && (
+                                  <div className="flex items-center justify-between gap-3">
+                                    <span className="text-xs text-ink-soft">VAT</span>
+                                    <span className="text-xs font-semibold text-ink">
+                                      {format_currency(Number(result.vat), estimateCurrency)}
+                                    </span>
+                                  </div>
+                                )}
+                                {result.total_estimated_charges !== undefined && (
+                                  <div className="flex items-center justify-between gap-3 border-t border-line pt-2">
+                                    <span className="text-xs font-semibold text-ink">Item total</span>
+                                    <span className="text-xs font-bold text-ink">
+                                      {format_currency(Number(result.total_estimated_charges), estimateCurrency)}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           ))}
                         </div>
                       </div>
                     )}
 
-                    <p className="mt-5 border-t border-line pt-4 text-[11px] leading-5 text-ink-soft">
-                      Estimate only. Final customs duty is determined by the
-                      Nigeria Customs Service after valuation and examination.
-                    </p>
+
                   </div>
                 </section>
               )}

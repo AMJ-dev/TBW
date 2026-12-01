@@ -3,9 +3,6 @@ import { Link } from "@/components/router-link";
 import {
 	AlertTriangle,
 	ArrowLeft,
-	BadgeDollarSign,
-	Clock,
-	CreditCard,
 	Percent,
 	Save,
 	ShieldCheck,
@@ -14,37 +11,22 @@ import { toast } from "sonner";
 import { AppShell, StatusBadge } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import { http, type Resp } from "@/lib/httpClient";
 
 interface FinancialConfig {
 	baseCurrency: string;
 	vatRate: number;
-	discountThreshold: number;
-	waiverThreshold: number;
-	creditNoteThreshold: number;
-	dualApprovalRequired: boolean;
-	clearanceGateEnforced: boolean;
-	allowApprovedCredit: boolean;
-	allowWaiver: boolean;
-	autoBlockOnExposure: boolean;
-	defaultCreditTermsDays: number;
-	dunningIntervalDays: number;
+	fobLevyRate: number;
+	portDevelopmentSurchargeRate: number;
+	etlsLevyRate: number;
 }
 
 const emptyConfig: FinancialConfig = {
 	baseCurrency: "NGN",
 	vatRate: 7.5,
-	discountThreshold: 500000,
-	waiverThreshold: 250000,
-	creditNoteThreshold: 100000,
-	dualApprovalRequired: true,
-	clearanceGateEnforced: true,
-	allowApprovedCredit: true,
-	allowWaiver: false,
-	autoBlockOnExposure: true,
-	defaultCreditTermsDays: 30,
-	dunningIntervalDays: 7,
+	fobLevyRate: 0,
+	portDevelopmentSurchargeRate: 0,
+	etlsLevyRate: 0,
 };
 
 export default function AdminFinancialConfigurationPage() {
@@ -72,49 +54,16 @@ export default function AdminFinancialConfigurationPage() {
 				baseCurrency:
 					payload.base_currency ?? payload.baseCurrency ?? "NGN",
 				vatRate: Number(payload.vat_rate ?? payload.vatRate ?? 7.5),
-				discountThreshold: Number(
-					payload.discount_threshold ?? payload.discountThreshold ?? 0
+				fobLevyRate: Number(
+					payload.fob_levy_rate ?? payload.fobLevyRate ?? 0
 				),
-				waiverThreshold: Number(
-					payload.waiver_threshold ?? payload.waiverThreshold ?? 0
-				),
-				creditNoteThreshold: Number(
-					payload.credit_note_threshold ??
-						payload.creditNoteThreshold ??
+				portDevelopmentSurchargeRate: Number(
+					payload.port_development_surcharge_rate ??
+						payload.portDevelopmentSurchargeRate ??
 						0
 				),
-				dualApprovalRequired: Boolean(
-					payload.dual_approval_required ??
-						payload.dualApprovalRequired ??
-						true
-				),
-				clearanceGateEnforced: Boolean(
-					payload.clearance_gate_enforced ??
-						payload.clearanceGateEnforced ??
-						true
-				),
-				allowApprovedCredit: Boolean(
-					payload.allow_approved_credit ??
-						payload.allowApprovedCredit ??
-						true
-				),
-				allowWaiver: Boolean(
-					payload.allow_waiver ?? payload.allowWaiver ?? false
-				),
-				autoBlockOnExposure: Boolean(
-					payload.auto_block_on_exposure ??
-						payload.autoBlockOnExposure ??
-						true
-				),
-				defaultCreditTermsDays: Number(
-					payload.default_credit_terms_days ??
-						payload.defaultCreditTermsDays ??
-						30
-				),
-				dunningIntervalDays: Number(
-					payload.dunning_interval_days ??
-						payload.dunningIntervalDays ??
-						7
+				etlsLevyRate: Number(
+					payload.etls_levy_rate ?? payload.etlsLevyRate ?? 0
 				),
 			};
 
@@ -149,48 +98,18 @@ export default function AdminFinancialConfigurationPage() {
 	};
 
 	const validate = () => {
-		if (
-			!Number.isFinite(config.vatRate) ||
-			config.vatRate < 0 ||
-			config.vatRate > 100
-		) {
-			toast.error("VAT rate must be between 0 and 100.");
-			return false;
-		}
-
-		const amounts = [
-			["Discount threshold", config.discountThreshold],
-			["Waiver threshold", config.waiverThreshold],
-			["Credit note threshold", config.creditNoteThreshold],
+		const rates = [
+			["VAT", config.vatRate],
+			["FOB Levy", config.fobLevyRate],
+			["Port Development Surcharge", config.portDevelopmentSurchargeRate],
+			["ETLS Levy", config.etlsLevyRate],
 		] as const;
 
-		for (const [label, value] of amounts) {
-			if (
-				!Number.isFinite(value) ||
-				value < 0 ||
-				value > 9999999999999999
-			) {
-				toast.error(`${label} must be a valid non-negative amount.`);
+		for (const [label, value] of rates) {
+			if (!Number.isFinite(value) || value < 0 || value > 100) {
+				toast.error(`${label} rate must be between 0 and 100.`);
 				return false;
 			}
-		}
-
-		if (
-			!Number.isInteger(config.defaultCreditTermsDays) ||
-			config.defaultCreditTermsDays < 1 ||
-			config.defaultCreditTermsDays > 3650
-		) {
-			toast.error("Credit terms must be between 1 and 3650 days.");
-			return false;
-		}
-
-		if (
-			!Number.isInteger(config.dunningIntervalDays) ||
-			config.dunningIntervalDays < 1 ||
-			config.dunningIntervalDays > 365
-		) {
-			toast.error("Dunning interval must be between 1 and 365 days.");
-			return false;
 		}
 
 		if (!changeReason.trim()) {
@@ -215,16 +134,10 @@ export default function AdminFinancialConfigurationPage() {
 			const payload = {
 				base_currency: config.baseCurrency,
 				vat_rate: config.vatRate,
-				discount_threshold: config.discountThreshold,
-				waiver_threshold: config.waiverThreshold,
-				credit_note_threshold: config.creditNoteThreshold,
-				dual_approval_required: config.dualApprovalRequired,
-				clearance_gate_enforced: config.clearanceGateEnforced,
-				allow_approved_credit: config.allowApprovedCredit,
-				allow_waiver: config.allowWaiver,
-				auto_block_on_exposure: config.autoBlockOnExposure,
-				default_credit_terms_days: config.defaultCreditTermsDays,
-				dunning_interval_days: config.dunningIntervalDays,
+				fob_levy_rate: config.fobLevyRate,
+				port_development_surcharge_rate:
+					config.portDevelopmentSurchargeRate,
+				etls_levy_rate: config.etlsLevyRate,
 				change_reason: changeReason.trim(),
 			};
 
@@ -320,9 +233,8 @@ export default function AdminFinancialConfigurationPage() {
 					</h2>
 
 					<p className="mt-2 max-w-2xl text-sm leading-6 text-ink-soft">
-						Configure tax, approval thresholds, credit controls, and
-						financial clearance rules. Every change is logged with actor
-						and reason.
+						Configure the rates used for estimated import charges. Every
+						change is logged with the reason for the update.
 					</p>
 				</div>
 
@@ -334,15 +246,14 @@ export default function AdminFinancialConfigurationPage() {
 					<div className="grid size-10 shrink-0 place-items-center rounded-lg bg-orange/10 text-orange-deep">
 						<ShieldCheck className="size-5" />
 					</div>
-
 					<div>
 						<h3 className="text-sm font-semibold text-ink">
-							Financial controls and audit
+							Import charge configuration
 						</h3>
 						<p className="mt-1 text-xs leading-5 text-ink-soft">
-							Configure financial approval limits, credit policies, and
-							clearance requirements. Every change is logged with actor,
-							prior value, and reason.
+							Maintain the percentage rates used when preparing estimated
+							customs charges. Confirm each rate and its calculation basis
+							against current government guidance before applying it.
 						</p>
 					</div>
 				</div>
@@ -350,151 +261,44 @@ export default function AdminFinancialConfigurationPage() {
 
 			<section className="mt-5 rounded-2xl bg-paper ring-1 ring-line">
 				<SectionHeader
-					title="Tax"
-					description="Set the default VAT rate used by applicable tariffs and invoicing rules."
+					title="Import charges"
+					description="Set the percentage rates for each charge included in the customs duty estimate."
 				/>
 
-				<div className="p-5">
+				<div className="grid gap-5 p-5 sm:grid-cols-2">
 					<NumberField
-						label="VAT rate"
+						label="FOB Levy"
+						icon={Percent}
+						unit="%"
+						value={config.fobLevyRate}
+						onChange={(value) => update("fobLevyRate", value)}
+					/>
+
+					<NumberField
+						label="Port Development Surcharge"
+						icon={Percent}
+						unit="%"
+						value={config.portDevelopmentSurchargeRate}
+						onChange={(value) =>
+							update("portDevelopmentSurchargeRate", value)
+						}
+					/>
+
+					<NumberField
+						label="ETLS Levy"
+						icon={Percent}
+						unit="%"
+						value={config.etlsLevyRate}
+						onChange={(value) => update("etlsLevyRate", value)}
+					/>
+
+					<NumberField
+						label="VAT"
 						icon={Percent}
 						unit="%"
 						value={config.vatRate}
 						onChange={(value) => update("vatRate", value)}
 					/>
-				</div>
-			</section>
-
-			<section className="mt-5 rounded-2xl bg-paper ring-1 ring-line">
-				<SectionHeader
-					title="Approval thresholds"
-					description="Configure monetary limits for discounts, waivers, and credit notes."
-				/>
-
-				<div className="grid gap-4 p-5 sm:grid-cols-2">
-					<NumberField
-						label="Discount threshold"
-						icon={BadgeDollarSign}
-						unit={config.baseCurrency}
-						value={config.discountThreshold}
-						onChange={(value) => update("discountThreshold", value)}
-					/>
-
-					<NumberField
-						label="Waiver threshold"
-						icon={BadgeDollarSign}
-						unit={config.baseCurrency}
-						value={config.waiverThreshold}
-						onChange={(value) => update("waiverThreshold", value)}
-					/>
-
-					<NumberField
-						label="Credit note threshold"
-						icon={BadgeDollarSign}
-						unit={config.baseCurrency}
-						value={config.creditNoteThreshold}
-						onChange={(value) => update("creditNoteThreshold", value)}
-					/>
-
-					<RuleRow
-						icon={ShieldCheck}
-						label="Require dual approval"
-						desc="Require a second authorized approver when configured thresholds are exceeded."
-						on={config.dualApprovalRequired}
-						onToggle={() =>
-							update(
-								"dualApprovalRequired",
-								!config.dualApprovalRequired
-							)
-						}
-					/>
-				</div>
-			</section>
-
-			<section className="mt-5 rounded-2xl bg-paper ring-1 ring-line">
-				<SectionHeader
-					title="Financial clearance"
-					description="Configure clearance rules for release authorization and gate-out."
-				/>
-
-				<div className="divide-y divide-line">
-					<RuleRow
-						icon={ShieldCheck}
-						label="Enforce financial clearance"
-						desc="Require charges to be settled or an eligible credit or waiver approval to be recorded."
-						on={config.clearanceGateEnforced}
-						onToggle={() =>
-							update(
-								"clearanceGateEnforced",
-								!config.clearanceGateEnforced
-							)
-						}
-					/>
-
-					<RuleRow
-						icon={CreditCard}
-						label="Allow approved credit"
-						desc="Permit release against an approved credit facility."
-						on={config.allowApprovedCredit}
-						onToggle={() =>
-							update(
-								"allowApprovedCredit",
-								!config.allowApprovedCredit
-							)
-						}
-					/>
-
-					<RuleRow
-						icon={BadgeDollarSign}
-						label="Allow approved waivers"
-						desc="Permit release against a properly approved waiver."
-						on={config.allowWaiver}
-						onToggle={() => update("allowWaiver", !config.allowWaiver)}
-					/>
-				</div>
-			</section>
-
-			<section className="mt-5 rounded-2xl bg-paper ring-1 ring-line">
-				<SectionHeader
-					title="Credit controls"
-					description="Set exposure behaviour, invoice credit terms, and overdue-payment reminder intervals."
-				/>
-
-				<div className="divide-y divide-line">
-					<RuleRow
-						icon={AlertTriangle}
-						label="Auto-block on exceeded exposure"
-						desc="Prevent new chargeable events when a customer exceeds the permitted credit exposure."
-						on={config.autoBlockOnExposure}
-						onToggle={() =>
-							update(
-								"autoBlockOnExposure",
-								!config.autoBlockOnExposure
-							)
-						}
-					/>
-
-					<div className="grid gap-4 p-5 sm:grid-cols-2">
-						<NumberField
-							label="Default credit terms"
-							icon={Clock}
-							unit="days"
-							value={config.defaultCreditTermsDays}
-							onChange={(value) =>
-								update("defaultCreditTermsDays", value)
-							}
-						/>
-
-						<NumberField
-							label="Dunning interval"
-							icon={Clock}
-							unit="days"
-							value={config.dunningIntervalDays}
-							onChange={(value) =>
-								update("dunningIntervalDays", value)
-							}
-						/>
-					</div>
 				</div>
 			</section>
 
@@ -529,7 +333,7 @@ export default function AdminFinancialConfigurationPage() {
 
 						<p className="mt-1 text-xs text-sand/75">
 							{dirty
-								? "Save to apply tax, threshold, and credit changes."
+								? "Save to apply the updated import charge rates."
 								: "No pending changes."}
 						</p>
 					</div>
@@ -584,7 +388,7 @@ function NumberField({
 	onChange,
 }: {
 	label: string;
-	icon: typeof BadgeDollarSign;
+	icon: typeof Percent;
 	unit: string;
 	value: number;
 	onChange: (value: number) => void;
@@ -615,53 +419,5 @@ function NumberField({
 				<span className="font-mono text-[11px] text-ink-soft">{unit}</span>
 			</div>
 		</label>
-	);
-}
-
-function RuleRow({
-	icon: Icon,
-	label,
-	desc,
-	on,
-	onToggle,
-}: {
-	icon: typeof ShieldCheck;
-	label: string;
-	desc: string;
-	on: boolean;
-	onToggle: () => void;
-}) {
-	return (
-		<div className="flex flex-wrap items-start justify-between gap-4 p-5">
-			<div className="flex min-w-[220px] flex-1 items-start gap-3">
-				<div className="grid size-9 shrink-0 place-items-center rounded-lg bg-orange/10 text-orange-deep">
-					<Icon className="size-4" />
-				</div>
-
-				<div className="min-w-0">
-					<p className="text-[13px] font-semibold text-ink">{label}</p>
-					<p className="mt-1 text-xs leading-5 text-ink-soft">{desc}</p>
-				</div>
-			</div>
-
-			<button
-				type="button"
-				role="switch"
-				aria-checked={on}
-				aria-label={label}
-				onClick={onToggle}
-				className={cn(
-					"inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-2",
-					on ? "bg-orange" : "bg-sand-2"
-				)}
-			>
-				<span
-					className={cn(
-						"size-5 rounded-full bg-white shadow-sm transition-transform",
-						on ? "translate-x-5" : "translate-x-0.5"
-					)}
-				/>
-			</button>
-		</div>
 	);
 }
