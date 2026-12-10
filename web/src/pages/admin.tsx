@@ -20,27 +20,32 @@ type AdminModule = {
 	stat: (overview: AdminOverview | null) => string;
 };
 
+const formatCount = (value: unknown): string => {
+	const count = typeof value === "number" ? value : Number(value);
+	return Number.isFinite(count) ? count.toLocaleString() : "—";
+};
+
 const adminModules: AdminModule[] = [
 	{
 		title: "User Management",
 		desc: "Review operator accounts, licensed agents, and account status.",
 		href: "/admin/users",
 		icon: Users,
-		stat: (overview) => overview ? `${overview.users.active} active · ${overview.users.total} total` : "Live account directory",
+		stat: (overview) => overview ? `${formatCount(overview.users?.active)} active · ${formatCount(overview.users?.total)} total` : "Live account directory",
 	},
 	{
 		title: "Access Groups",
 		desc: "Assign page and action access to terminal staff.",
 		href: "/admin/access-control",
 		icon: ShieldCheck,
-		stat: (overview) => overview ? `${overview.system_access_groups} groups configured` : "Page and action access",
+		stat: (overview) => overview ? `${formatCount(overview.system_access_groups)} groups configured` : "Page and action access",
 	},
 	{
 		title: "Partner Organisations",
 		desc: "Review registered organisations and their verification status.",
 		href: "/admin/organisations",
 		icon: Building2,
-		stat: (overview) => overview ? `${overview.organisations.verified} verified · ${overview.organisations.total} total` : "Organisation registry",
+		stat: (overview) => overview ? `${formatCount(overview.organisations?.verified)} verified · ${formatCount(overview.organisations?.total)} total` : "Organisation registry",
 	},
 	{
 		title: "System Configuration",
@@ -54,7 +59,7 @@ const adminModules: AdminModule[] = [
 		desc: "Review recorded system changes and operational decisions.",
 		href: "/admin/audit",
 		icon: Activity,
-		stat: (overview) => overview ? `${overview.audit_events.toLocaleString()} recorded events` : "Audit register",
+		stat: (overview) => overview ? `${formatCount(overview.audit_events)} recorded events` : "Audit register",
 	},
 ];
 
@@ -95,10 +100,10 @@ export default function AdminRoute() {
 			{error && <div role="alert" className="rounded-lg border border-coral/30 bg-coral/5 p-4 text-sm text-coral">{error}</div>}
 
 			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-				<Metric label="User Accounts" value={overview ? overview.users.total.toLocaleString() : loading ? "…" : "—"} detail={overview ? `${overview.users.active} active · ${overview.users.pending} pending` : "Current account directory"} tone="info" icon={Users} />
-				<Metric label="Organisations" value={overview ? overview.organisations.total.toLocaleString() : loading ? "…" : "—"} detail={overview ? `${overview.organisations.verified} verified · ${overview.organisations.pending} pending` : "Current organisation registry"} tone="success" icon={Building2} />
-				<Metric label="Active System Roles" value={overview ? overview.active_system_roles.toLocaleString() : loading ? "…" : "—"} detail="Enabled system access roles" tone="info" icon={ShieldCheck} />
-				<Metric label="Audit Events" value={overview ? overview.audit_events.toLocaleString() : loading ? "…" : "—"} detail="Recorded activity log entries" tone="neutral" icon={Server} />
+				<Metric label="User Accounts" value={overview ? formatCount(overview.users?.total) : loading ? "…" : "—"} detail={overview ? `${formatCount(overview.users?.active)} active · ${formatCount(overview.users?.pending)} pending` : "Current account directory"} tone="info" icon={Users} />
+				<Metric label="Organisations" value={overview ? formatCount(overview.organisations?.total) : loading ? "…" : "—"} detail={overview ? `${formatCount(overview.organisations?.verified)} verified · ${formatCount(overview.organisations?.pending)} pending` : "Current organisation registry"} tone="success" icon={Building2} />
+				<Metric label="Access Groups" value={overview ? formatCount(overview.system_access_groups) : loading ? "…" : "—"} detail="Configured page and action access groups" tone="info" icon={ShieldCheck} />
+				<Metric label="Audit Events" value={overview ? formatCount(overview.audit_events) : loading ? "…" : "—"} detail="Recorded activity log entries" tone="neutral" icon={Server} />
 			</div>
 
 			<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
