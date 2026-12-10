@@ -4,9 +4,9 @@ import { Link } from "@/components/router-link";
 import { toast } from "sonner";
 import {
     Activity, AlertTriangle, ArrowLeft, ArrowRight, BarChart3, Bell, Boxes,
-    ChevronLeft, ChevronRight, Check, ClipboardCheck, Clock3, Command,
+    ChevronRight, Check, ClipboardCheck, Clock3, Command,
     FileCheck2, FileText, FileSpreadsheet, Grid2X2,
-    HelpCircle, LayoutDashboard, LogOut, Menu, ClockAlert, ArrowLeftRight, MessageSquare,
+    HelpCircle, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ClockAlert, ArrowLeftRight, MessageSquare,
     PackageCheck, Package, QrCode, Search, Settings, ShieldCheck,
     Truck, User, UsersRound, Warehouse, X, Container,
     CarFront, CreditCard, ReceiptText, UserRoundCheck, Users, BookOpen,
@@ -785,12 +785,13 @@ export function AppShell({
                             className="hidden min-h-10 min-w-10 text-ink-soft lg:inline-flex"
                             onClick={() => setCollapsed((value) => !value)}
                             aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
+                            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                         >
-                            {collapsed ? <ChevronRight /> : <ChevronLeft />}
+                            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
                         </Button>
 
-                        <div className="flex min-w-0 items-baseline gap-2">
-							{canGoBack && <Button variant="ghost" size="icon" className="min-h-9 min-w-9 text-ink-soft" onClick={() => navigate(-1)} aria-label="Go back to previous page"><ArrowLeft className="size-4" /></Button>}
+                        <div className="flex min-w-0 items-center gap-2">
+							{canGoBack && <Button variant="outline" size="sm" className="shrink-0 gap-1.5 border-line bg-paper px-2.5 text-xs font-semibold text-ink" onClick={() => navigate(-1)} aria-label="Back to previous page" title="Back to previous page"><ArrowLeft className="size-3.5" /><span>Back</span></Button>}
                             <h1 className="truncate font-display text-lg font-bold tracking-tight text-ink">
                                 {title}
                             </h1>
@@ -925,7 +926,7 @@ export function AppShell({
                         </div>
                     )}
 
-                    <main className="space-y-5 p-4 sm:p-6">
+                    <main data-page-content className="space-y-5 p-4 sm:p-6">
                         {children}
                     </main>
                 </div>

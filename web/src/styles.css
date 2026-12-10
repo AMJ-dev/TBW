@@ -246,6 +246,11 @@
 	animation: trinu-page-backward 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Center constrained panels in the shared operator and organisation workspace. */
+[data-page-content] > :is(form, section, div, article)[class*="max-w-"] {
+	margin-inline: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.trinu-page-forward,
 	.trinu-page-backward {

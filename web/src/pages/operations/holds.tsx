@@ -281,7 +281,7 @@ export default function OperationsHoldsRoute() {
 				</div>
 			)}
 
-			{isFormPage ? <section className="max-w-2xl rounded-xl bg-paper p-5 ring-1 ring-line sm:p-7">
+			{isFormPage ? <section className="mx-auto w-full max-w-2xl rounded-xl bg-paper p-5 ring-1 ring-line sm:p-7">
 				{loading ? <p className="py-8 text-center text-sm text-ink-soft">Loading hold policies…</p> : isPlacePage ? <form onSubmit={handlePlaceHold} className="space-y-4">
 					<div><label className={labelClass} htmlFor="hold-container">Container Number</label><Input id="hold-container" required maxLength={50} placeholder="e.g. TRIU1234567" value={containerNo} onChange={(event) => setContainerNo(event.target.value)} className="mt-1.5 border-line bg-sand font-mono" /></div>
 					<div><label className={labelClass} htmlFor="hold-policy">Hold Type</label><select id="hold-policy" required value={policyKey} onChange={(event) => setPolicyKey(event.target.value)} className="mt-1.5 h-10 w-full rounded-md border border-line bg-sand px-3 text-sm outline-none">{policies.map((policy) => <option key={policy.policy_key} value={policy.policy_key}>{policy.hold_type}</option>)}</select></div>
