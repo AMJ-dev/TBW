@@ -791,7 +791,7 @@ export function AppShell({
                         </Button>
 
                         <div className="flex min-w-0 items-center gap-2">
-							{canGoBack && <Button variant="outline" size="sm" className="shrink-0 gap-1.5 border-line bg-paper px-2.5 text-xs font-semibold text-ink" onClick={() => navigate(-1)} aria-label="Back to previous page" title="Back to previous page"><ArrowLeft className="size-3.5" /><span>Back</span></Button>}
+							{canGoBack && <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5 border-line bg-paper px-2.5 text-xs font-semibold text-ink" onClick={() => window.history.back()} aria-label="Back to previous page" title="Back to previous page"><ArrowLeft className="size-3.5" /><span>Back</span></Button>}
                             <h1 className="truncate font-display text-lg font-bold tracking-tight text-ink">
                                 {title}
                             </h1>

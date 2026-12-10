@@ -386,8 +386,9 @@ export default function OperationDocumentDetailsPage() {
                 <div className="space-y-5 pb-8">
                     <Button
                         variant="outline"
+                        type="button"
                         className="border-line"
-                        onClick={() => navigate(-1)}
+                        onClick={() => navigate("/operations/documentation")}
                     >
                         <ArrowLeft className="mr-2 size-4" />
                         Back
@@ -416,8 +417,9 @@ export default function OperationDocumentDetailsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <Button
                         variant="outline"
+                        type="button"
                         className="border-line"
-                        onClick={() => navigate(-1)}
+                        onClick={() => navigate("/operations/documentation")}
                     >
                         <ArrowLeft className="mr-2 size-4" />
                         Back to documents

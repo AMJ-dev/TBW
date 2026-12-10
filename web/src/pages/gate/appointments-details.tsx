@@ -378,7 +378,7 @@ export default function GateAppointmentDetailsPage() {
           <div className="flex items-center justify-between gap-3">
             <Button unstyled
               type="button"
-              onClick={() => navigate(-1)}
+              onClick={() => navigate("/gate/appointments")}
               className="cursor-pointer inline-flex items-center gap-2 text-xs font-medium text-[#514638] transition hover:text-[#f36b0a]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -1020,7 +1020,7 @@ export default function GateAppointmentDetailsPage() {
 
                   <Button unstyled
                     type="button"
-                    onClick={() => navigate(-1)}
+                    onClick={() => navigate("/gate/appointments")}
                     className="cursor-pointer flex w-full items-center justify-center gap-2 rounded-lg border border-[#e8d4b9] bg-[#fffaf3] px-4 py-2.5 text-xs font-semibold text-[#514638] shadow-sm transition hover:bg-[#f7e9d7]"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
