@@ -7,7 +7,7 @@ $method = strtoupper((string)($_SERVER["REQUEST_METHOD"] ?? "GET"));
 if ($method === "GET") {
     try {
         finance_expire_stale_flutterwave_payments($conn);
-        $stmt = $conn->query("SELECT p.id, p.payment_reference, p.receipt_number, p.organisation_id, o.organisation_name AS customer, p.invoice_id, i.invoice_number, p.amount, p.currency, p.method, p.bank_reference, (p.proof_of_payment IS NOT NULL AND p.proof_of_payment <> '') AS proof_available, p.status, p.received_at, p.created_at FROM finance_payments p INNER JOIN organisations o ON o.id = p.organisation_id LEFT JOIN finance_invoices i ON i.id = p.invoice_id ORDER BY p.received_at DESC, p.created_at DESC LIMIT 1000");
+        $stmt = $conn->query("SELECT p.id, p.payment_reference, p.receipt_number, p.organisation_id, o.organisation_name AS customer, p.invoice_id, i.invoice_number, p.credit_application_id, ct.name AS credit_tier_name, p.amount, p.currency, p.method, p.bank_reference, (p.proof_of_payment IS NOT NULL AND p.proof_of_payment <> '') AS proof_available, p.status, p.received_at, p.created_at FROM finance_payments p INNER JOIN organisations o ON o.id = p.organisation_id LEFT JOIN finance_invoices i ON i.id = p.invoice_id LEFT JOIN credit_applications ca ON ca.id = p.credit_application_id LEFT JOIN finance_credit_tiers ct ON ct.id = ca.credit_tier_id ORDER BY p.received_at DESC, p.created_at DESC LIMIT 1000");
         $payments = $stmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($payments as &$payment) {
             $payment["amount"] = (float) $payment["amount"];

@@ -16,6 +16,8 @@ The shipment terminal billing migration seeds the editable terminal charge tarif
 
 The Flutterwave payments and overstay migration stores proof-of-payment uploads, verified provider transaction identifiers, and invoice links for daily storage charges. Apply it once after the finance ledger and shipment terminal billing migrations.
 
+The credit application payments migration adds an optional credit-application reference to the payment ledger. Apply it once after the finance ledger migration so organisations can submit bank transfers or verified card payments directly against an approved application.
+
 The access control migration adds named operator and organisation access groups, page/action grants, the single-group user assignment, and an organisation administrator flag. Apply `20261210_access_control.sql` once after creating a database backup; organisation owners are marked as administrators before their legacy role records are removed.
 
 The access control catalog migration makes the action keys extensible and stores administrator edits to built-in pages plus newly registered page/API routes. Apply `20261210_access_control_catalog.sql` after the access control migration. Every custom page requires both an application route and an API path prefix so both layers can enforce its permissions.

@@ -50,7 +50,7 @@ function finance_settle_flutterwave_payment(PDO $conn, string $paymentReference,
     if (!preg_match('/^[0-9]{1,30}$/', $transactionId)) throw new InvalidArgumentException("Flutterwave returned an invalid transaction ID.");
     $config = finance_flutterwave_config(false);
     finance_expire_stale_flutterwave_payments($conn);
-    $paymentQuery = $conn->prepare("SELECT id, payment_reference, receipt_number, organisation_id, invoice_id, amount, currency, method, status, provider_transaction_id, created_by FROM finance_payments WHERE payment_reference = :reference LIMIT 1");
+    $paymentQuery = $conn->prepare("SELECT id, payment_reference, receipt_number, organisation_id, invoice_id, credit_application_id, amount, currency, method, status, provider_transaction_id, created_by FROM finance_payments WHERE payment_reference = :reference LIMIT 1");
     $paymentQuery->execute([":reference" => $paymentReference]);
     $payment = $paymentQuery->fetch(PDO::FETCH_ASSOC);
     if (!$payment || $payment["method"] !== "CARD" || ($organisationId !== null && !hash_equals((string) $payment["organisation_id"], $organisationId))) {
@@ -76,12 +76,12 @@ function finance_settle_flutterwave_payment(PDO $conn, string $paymentReference,
         || strtoupper((string) ($verified["currency"] ?? "")) !== strtoupper((string) $payment["currency"])
         || $receivedAmount !== $expectedAmount
         || (string) ($verified["id"] ?? "") !== $transactionId) {
-        throw new InvalidArgumentException("Flutterwave could not verify this payment against the invoice amount and reference.");
+        throw new InvalidArgumentException("Flutterwave could not verify this payment against its amount and reference.");
     }
 
     $conn->beginTransaction();
     try {
-        $lockPayment = $conn->prepare("SELECT id, payment_reference, receipt_number, organisation_id, invoice_id, amount, currency, method, status, provider_transaction_id, created_by FROM finance_payments WHERE id = :id FOR UPDATE");
+        $lockPayment = $conn->prepare("SELECT id, payment_reference, receipt_number, organisation_id, invoice_id, credit_application_id, amount, currency, method, status, provider_transaction_id, created_by FROM finance_payments WHERE id = :id FOR UPDATE");
         $lockPayment->execute([":id" => $payment["id"]]);
         $locked = $lockPayment->fetch(PDO::FETCH_ASSOC);
         if (!$locked || $locked["method"] !== "CARD") throw new RuntimeException("The payment record changed before it could be approved.");
@@ -90,25 +90,31 @@ function finance_settle_flutterwave_payment(PDO $conn, string $paymentReference,
             $conn->commit();
             return ["payment_reference" => $paymentReference, "receipt_number" => $locked["receipt_number"], "status" => "RECONCILED"];
         }
-        if (!in_array($locked["status"], ["PENDING", "FAILED"], true) || !$locked["invoice_id"]) throw new RuntimeException("This payment is no longer awaiting invoice settlement.");
+        if (!in_array($locked["status"], ["PENDING", "FAILED"], true) || (!$locked["invoice_id"] && !$locked["credit_application_id"]) || ($locked["invoice_id"] && $locked["credit_application_id"])) throw new RuntimeException("This payment is no longer awaiting settlement.");
 
-        $invoiceQuery = $conn->prepare("SELECT id, organisation_id, amount, currency, status FROM finance_invoices WHERE id = :id FOR UPDATE");
-        $invoiceQuery->execute([":id" => $locked["invoice_id"]]);
-        $invoice = $invoiceQuery->fetch(PDO::FETCH_ASSOC);
-        if (!$invoice || $invoice["status"] !== "ISSUED" || !hash_equals((string) $invoice["organisation_id"], (string) $locked["organisation_id"]) || strtoupper((string) $invoice["currency"]) !== strtoupper((string) $locked["currency"])) {
-            throw new RuntimeException("The invoice is unavailable for settlement.");
-        }
-        $reconciledQuery = $conn->prepare("SELECT COALESCE(SUM(amount), 0) FROM finance_payments WHERE invoice_id = :invoice_id AND status = 'RECONCILED' AND id <> :payment_id");
-        $reconciledQuery->execute([":invoice_id" => $locked["invoice_id"], ":payment_id" => $locked["id"]]);
-        if ((float) $locked["amount"] > (float) $invoice["amount"] - (float) $reconciledQuery->fetchColumn() + 0.00001) {
-            throw new RuntimeException("The verified payment exceeds the remaining invoice balance.");
+        if ($locked["credit_application_id"]) {
+            $applicationQuery = $conn->prepare("SELECT id, organisation_id, requested_limit, status FROM credit_applications WHERE id = :id FOR UPDATE");
+            $applicationQuery->execute([":id" => $locked["credit_application_id"]]);
+            $application = $applicationQuery->fetch(PDO::FETCH_ASSOC);
+            if (!$application || $application["status"] !== "APPROVED" || !hash_equals((string) $application["organisation_id"], (string) $locked["organisation_id"]) || strtoupper((string) $locked["currency"]) !== "NGN") throw new RuntimeException("The approved credit application is unavailable for settlement.");
+            $reservedQuery = $conn->prepare("SELECT COALESCE(SUM(amount), 0) FROM finance_payments WHERE credit_application_id = :application_id AND status IN ('PENDING', 'RECONCILED') AND id <> :payment_id");
+            $reservedQuery->execute([":application_id" => $locked["credit_application_id"], ":payment_id" => $locked["id"]]);
+            if ((float) $locked["amount"] > (float) $application["requested_limit"] - (float) $reservedQuery->fetchColumn() + 0.00001) throw new RuntimeException("The verified payment exceeds the remaining credit application balance.");
+        } else {
+            $invoiceQuery = $conn->prepare("SELECT id, organisation_id, amount, currency, status FROM finance_invoices WHERE id = :id FOR UPDATE");
+            $invoiceQuery->execute([":id" => $locked["invoice_id"]]);
+            $invoice = $invoiceQuery->fetch(PDO::FETCH_ASSOC);
+            if (!$invoice || $invoice["status"] !== "ISSUED" || !hash_equals((string) $invoice["organisation_id"], (string) $locked["organisation_id"]) || strtoupper((string) $invoice["currency"]) !== strtoupper((string) $locked["currency"])) throw new RuntimeException("The invoice is unavailable for settlement.");
+            $reservedQuery = $conn->prepare("SELECT COALESCE(SUM(amount), 0) FROM finance_payments WHERE invoice_id = :invoice_id AND status IN ('PENDING', 'RECONCILED') AND id <> :payment_id");
+            $reservedQuery->execute([":invoice_id" => $locked["invoice_id"], ":payment_id" => $locked["id"]]);
+            if ((float) $locked["amount"] > (float) $invoice["amount"] - (float) $reservedQuery->fetchColumn() + 0.00001) throw new RuntimeException("The verified payment exceeds the remaining invoice balance.");
         }
 
         $update = $conn->prepare("UPDATE finance_payments SET status = 'RECONCILED', provider_transaction_id = :transaction_id, received_at = CURRENT_TIMESTAMP WHERE id = :id AND status IN ('PENDING', 'FAILED')");
         $update->execute([":transaction_id" => $transactionId, ":id" => $locked["id"]]);
         if ($update->rowCount() !== 1) throw new RuntimeException("The payment was already processed.");
-        finance_apply_storage_invoice_payment($conn, (string) $locked["invoice_id"], (float) $locked["amount"], $paymentReference, (string) $locked["organisation_id"], "Flutterwave transaction verified");
-        finance_audit($conn, (string) $locked["created_by"], "FLUTTERWAVE_PAYMENT_VERIFIED", "FINANCE_PAYMENT", (string) $locked["id"], $paymentReference, ["status" => "PENDING"], ["status" => "RECONCILED", "provider_transaction_id" => $transactionId]);
+        if ($locked["invoice_id"]) finance_apply_storage_invoice_payment($conn, (string) $locked["invoice_id"], (float) $locked["amount"], $paymentReference, (string) $locked["organisation_id"], "Flutterwave transaction verified");
+        finance_audit($conn, (string) $locked["created_by"], "FLUTTERWAVE_PAYMENT_VERIFIED", "FINANCE_PAYMENT", (string) $locked["id"], $paymentReference, ["status" => "PENDING"], ["status" => "RECONCILED", "provider_transaction_id" => $transactionId, "credit_application_id" => $locked["credit_application_id"]]);
         $conn->commit();
         return ["payment_reference" => $paymentReference, "receipt_number" => $locked["receipt_number"], "status" => "RECONCILED"];
     } catch (Throwable $e) {

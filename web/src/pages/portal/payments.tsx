@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useFlutterwave, closePaymentModal } from "flutterwave-react-v3";
 import { Check, CheckCircle2, Copy, CreditCard, Download, Eye, RefreshCw, Search, Upload, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +28,8 @@ type PaymentReceipt = {
 	receipt_number: string;
 	invoice_id: string | null;
 	invoice_number: string | null;
+	credit_application_id?: string | null;
+	credit_tier_name?: string | null;
 	amount: number;
 	currency: string;
 	method: string;
@@ -60,25 +62,44 @@ type PortalFinancePayload = {
 	bank_accounts?: BankAccount[];
 	payment_options?: { bank_transfer_enabled?: boolean; card_enabled?: boolean; flutterwave_public_key?: string };
 };
+type CreditApplication = {
+	id: string;
+	tier_name: string | null;
+	requested_limit: number;
+	status: string;
+	created_at: string;
+	payment_terms: string | null;
+	paid_amount: number;
+	pending_amount: number;
+	balance_due: number;
+	available_to_pay: number;
+};
 
-const normaliseBankAccount = (raw: any): BankAccount => ({
-	id: String(raw?.id ?? ""),
-	country: String(raw?.country ?? "NG").toUpperCase(),
-	bank_name: String(raw?.bank_name ?? raw?.bankName ?? ""),
-	account_name: String(raw?.account_name ?? raw?.accountName ?? ""),
-	account_number: String(raw?.account_number ?? raw?.accountNumber ?? ""),
-	currency: "NGN",
-	bank_code: String(raw?.bank_code ?? raw?.bankCode ?? ""),
-	routing_number: String(raw?.routing_number ?? raw?.routingNumber ?? ""),
-	swift_code: String(raw?.swift_code ?? raw?.swiftCode ?? ""),
-	branch_name: String(raw?.branch_name ?? raw?.branchName ?? ""),
-	branch_address: String(raw?.branch_address ?? raw?.branchAddress ?? ""),
-	bank_address: String(raw?.bank_address ?? raw?.bankAddress ?? ""),
-	account_type: String(raw?.account_type ?? raw?.accountType ?? ""),
-	intermediary_bank: String(raw?.intermediary_bank ?? raw?.intermediary_bank_name ?? raw?.intermediaryBank ?? raw?.intermediaryBankName ?? ""),
-	intermediary_swift_code: String(raw?.intermediary_swift_code ?? raw?.intermediarySwiftCode ?? ""),
-	intermediary_bank_address: String(raw?.intermediary_bank_address ?? raw?.intermediaryBankAddress ?? ""),
-});
+const normaliseBankAccount = (raw: unknown): BankAccount => {
+	const record = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+	const value = (...keys: string[]) => {
+		const match = keys.map((key) => record[key]).find((item) => item !== undefined && item !== null && String(item).trim() !== "");
+		return match === undefined || match === null ? "" : String(match);
+	};
+	return {
+		id: value("id"),
+		country: (value("country") || "NG").toUpperCase(),
+		bank_name: value("bank_name", "bankName"),
+		account_name: value("account_name", "accountName"),
+		account_number: value("account_number", "accountNumber"),
+		currency: "NGN",
+		bank_code: value("bank_code", "bankCode"),
+		routing_number: value("routing_number", "routingNumber"),
+		swift_code: value("swift_code", "swiftCode"),
+		branch_name: value("branch_name", "branchName"),
+		branch_address: value("branch_address", "branchAddress"),
+		bank_address: value("bank_address", "bankAddress"),
+		account_type: value("account_type", "accountType"),
+		intermediary_bank: value("intermediary_bank", "intermediary_bank_name", "intermediaryBank", "intermediaryBankName"),
+		intermediary_swift_code: value("intermediary_swift_code", "intermediarySwiftCode"),
+		intermediary_bank_address: value("intermediary_bank_address", "intermediaryBankAddress"),
+	};
+};
 
 const money = (amount: number, currency = "NGN") =>
 	new Intl.NumberFormat("en-NG", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
@@ -126,10 +147,13 @@ export default function PortalPaymentsRoute() {
 	const { my_details } = useContext(UserContext);
 	const location = useLocation();
 	const navigate = useNavigate();
+	const { creditApplicationId } = useParams<{ creditApplicationId?: string }>();
 	const [searchParams] = useSearchParams();
-	const isRemittancePage = location.pathname.endsWith("/remittance");
+	const isCreditRemittance = Boolean(creditApplicationId);
+	const isRemittancePage = location.pathname.includes("/remittance");
 	const [payments, setPayments] = useState<PaymentReceipt[]>([]);
 	const [invoices, setInvoices] = useState<InvoiceOption[]>([]);
+	const [creditApplication, setCreditApplication] = useState<CreditApplication | null>(null);
 	const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
 	const [cardEnabled, setCardEnabled] = useState(false);
 	const [flutterwavePublicKey, setFlutterwavePublicKey] = useState("");
@@ -156,10 +180,19 @@ export default function PortalPaymentsRoute() {
 		setLoading(true);
 		setError("");
 		try {
-			const response = await http.get("/portal/finance/");
+			const [response, creditResponse] = await Promise.all([
+				http.get("/portal/finance/"),
+				creditApplicationId ? http.get(`/portal/credit/?application_id=${encodeURIComponent(creditApplicationId)}`) : Promise.resolve(null),
+			]);
 			const result = response.data as Resp;
 			if (result.error) throw new Error(typeof result.message === "string" ? result.message : "Could not load your payment ledger.");
 			const payload = (result.code ?? {}) as PortalFinancePayload;
+			if (creditResponse) {
+				const creditResult = creditResponse.data as Resp;
+				if (creditResult.error) throw new Error(typeof creditResult.message === "string" ? creditResult.message : "Could not load this credit application.");
+				const creditPayload = (creditResult.code ?? {}) as { application?: CreditApplication };
+				setCreditApplication(creditPayload.application ?? null);
+			} else setCreditApplication(null);
 			setPayments(Array.isArray(payload.payments) ? payload.payments : []);
 			setInvoices(Array.isArray(payload.invoices) ? payload.invoices : []);
 			setBankAccounts(Array.isArray(payload.bank_accounts) ? payload.bank_accounts.map(normaliseBankAccount) : []);
@@ -170,11 +203,12 @@ export default function PortalPaymentsRoute() {
 			setPayments([]);
 			setInvoices([]);
 			setBankAccounts([]);
+			setCreditApplication(null);
 			setError(reason instanceof Error ? reason.message : "Could not load your payment ledger.");
 		} finally {
 			setLoading(false);
 		}
-	}, []);
+	}, [creditApplicationId]);
 
 	useEffect(() => { void load(); }, [load]);
 	useEffect(() => {
@@ -194,7 +228,7 @@ export default function PortalPaymentsRoute() {
 			const response = await http.post("/portal/finance/verify/", form);
 			const result = response.data as Resp;
 			if (result.error) throw new Error(typeof result.message === "string" ? result.message : "Flutterwave payment could not be verified.");
-			setCardResult("Card payment verified and applied to your invoice.");
+			setCardResult(isCreditRemittance ? "Card payment verified and applied to your credit application." : "Card payment verified and applied to your invoice.");
 			setCardReturn(null);
 			setCardTxRef(generate_tx_ref(my_details?.id ?? "ORG"));
 			await load();
@@ -203,9 +237,9 @@ export default function PortalPaymentsRoute() {
 			setCardResult(reason instanceof Error ? reason.message : "Flutterwave payment could not be verified.");
 		} finally {
 			setVerifyingCard(false);
-			navigate("/portal/payments/remittance", { replace: true });
+			navigate(isCreditRemittance ? `/portal/payments/remittance/${creditApplicationId}` : "/portal/payments/remittance", { replace: true });
 		}
-	}, [load, my_details?.id, navigate]);
+	}, [creditApplicationId, isCreditRemittance, load, my_details?.id, navigate]);
 
 	useEffect(() => {
 		const txRef = searchParams.get("tx_ref") ?? "";
@@ -214,42 +248,45 @@ export default function PortalPaymentsRoute() {
 		if (!isRemittancePage || (!txRef && !resultStatus)) return;
 		if ((!txRef || !transactionId) && resultStatus && resultStatus.toLowerCase() !== "successful") {
 			setCardResult("Card payment was not completed. You can retry with Flutterwave.");
-			navigate("/portal/payments/remittance", { replace: true });
+			 navigate(isCreditRemittance ? `/portal/payments/remittance/${creditApplicationId}` : "/portal/payments/remittance", { replace: true });
 			return;
 		}
 		if (txRef && transactionId) void runCardVerification(txRef, transactionId);
-	}, [isRemittancePage, navigate, runCardVerification, searchParams]);
+	}, [creditApplicationId, isCreditRemittance, isRemittancePage, navigate, runCardVerification, searchParams]);
 
 	useEffect(() => {
 		const invoiceId = searchParams.get("invoice_id");
-		if (invoiceId && invoices.some((invoice) => invoice.id === invoiceId)) {
+		if (!isCreditRemittance && invoiceId && invoices.some((invoice) => invoice.id === invoiceId)) {
 			setFormInvoice(invoiceId);
 			if (!isRemittancePage) navigate("/portal/payments/remittance?invoice_id=" + encodeURIComponent(invoiceId), { replace: true });
 		}
-	}, [invoices, searchParams, isRemittancePage, navigate]);
+	}, [invoices, isCreditRemittance, searchParams, isRemittancePage, navigate]);
 
 	const filtered = useMemo(() => {
 		const query = search.trim().toLowerCase();
 		return payments.filter((payment) => {
-			const searchable = [payment.receipt_number, payment.payment_reference, payment.invoice_number, payment.bank_reference, payment.method].join(" ").toLowerCase();
+			const searchable = [payment.receipt_number, payment.payment_reference, payment.invoice_number, payment.credit_tier_name, payment.credit_application_id, payment.bank_reference, payment.method].join(" ").toLowerCase();
 			return searchable.includes(query) && (statusFilter === "ALL" || payment.status === statusFilter);
 		});
 	}, [payments, search, statusFilter]);
 	const settled = payments.filter((payment) => payment.status === "RECONCILED");
 	const pending = payments.filter((payment) => payment.status === "PENDING" || payment.status === "UNALLOCATED");
 	const selectedInvoice = invoices.find((invoice) => invoice.id === formInvoice);
-	const amountToPay = selectedInvoice && formMethod === "CARD" ? selectedInvoice.balance : Number(formAmount || 0);
+	const availableToPay = isCreditRemittance ? Number(creditApplication?.available_to_pay ?? 0) : Number(selectedInvoice?.balance ?? 0);
+	const payableCurrency = isCreditRemittance ? "NGN" : selectedInvoice?.currency || "NGN";
+	const creditCanPay = creditApplication?.status === "APPROVED" && availableToPay > 0;
+	const amountToPay = formMethod === "CARD" ? availableToPay : Number(formAmount || 0);
 	useEffect(() => {
-		if (formMethod === "CARD" && selectedInvoice) {
-			const invoiceBalance = String(selectedInvoice.balance);
-			setFormAmount((current) => current === invoiceBalance ? current : invoiceBalance);
+		if (formMethod === "CARD" && availableToPay > 0) {
+			const payable = String(availableToPay);
+			setFormAmount((current) => current === payable ? current : payable);
 		}
-	}, [formMethod, selectedInvoice?.id, selectedInvoice?.balance]);
+	}, [availableToPay, formMethod]);
 	const flutterwaveConfig = useMemo(() => ({
 		public_key: flutterwavePublicKey,
 		tx_ref: cardTxRef,
 		amount: amountToPay,
-		currency: selectedInvoice?.currency || "NGN",
+		currency: payableCurrency,
 		payment_options: "card,mobilemoney,ussd",
 		customer: {
 			email: my_details?.email || "",
@@ -261,26 +298,30 @@ export default function PortalPaymentsRoute() {
 			description: `${comp_name} Bonded Terminal`,
 			logo: "/logo.png",
 		},
-	}), [amountToPay, cardTxRef, flutterwavePublicKey, my_details?.email, my_details?.full_name, my_details?.phone, selectedInvoice?.currency]);
+	}), [amountToPay, cardTxRef, flutterwavePublicKey, my_details?.email, my_details?.full_name, my_details?.phone, payableCurrency]);
 	const handleFlutterPayment = useFlutterwave(flutterwaveConfig);
 
 	const submitRemittance = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		setSaving(true);
 		setFormError("");
-		if (!selectedInvoice || !Number.isFinite(amountToPay) || amountToPay <= 0 || amountToPay > selectedInvoice.balance) {
-			setFormError("Choose an open invoice and enter an amount within its remaining balance.");
+		const targetIsPayable = isCreditRemittance
+			? creditApplication?.status === "APPROVED" && availableToPay > 0
+			: Boolean(selectedInvoice && selectedInvoice.balance > 0);
+		if (!targetIsPayable || !Number.isFinite(amountToPay) || amountToPay <= 0 || amountToPay > availableToPay) {
+			setFormError(isCreditRemittance ? "This approved credit application has no amount available to pay." : "Choose an open invoice and enter an amount within its remaining balance.");
 			setSaving(false);
 			return;
 		}
 		try {
 			if (formMethod === "CARD") {
 				if (!cardEnabled) throw new Error("Card payment is currently unavailable.");
-				if (selectedInvoice.currency !== "NGN") throw new Error("Flutterwave card payments are available for Naira invoices only.");
+				if (payableCurrency !== "NGN") throw new Error("Flutterwave card payments are available for Naira payments only.");
 				if (!flutterwavePublicKey) throw new Error("The Flutterwave public key is not configured.");
 				if (!my_details?.email) throw new Error("Your account needs a valid email address before you can pay by card.");
 				const checkout = new FormData();
-				checkout.set("invoice_id", selectedInvoice.id);
+				if (isCreditRemittance && creditApplicationId) checkout.set("credit_application_id", creditApplicationId);
+				else if (selectedInvoice) checkout.set("invoice_id", selectedInvoice.id);
 				checkout.set("amount", String(amountToPay));
 				checkout.set("tx_ref", cardTxRef);
 				const response = await http.post("/portal/finance/checkout/", checkout);
@@ -290,7 +331,7 @@ export default function PortalPaymentsRoute() {
 				const txRef = String(checkoutCode.tx_ref ?? checkoutCode.payment_reference ?? "");
 				if (!txRef || txRef !== cardTxRef) throw new Error("The payment reference could not be confirmed. Please retry.");
 				handleFlutterPayment({
-					callback: (paymentResponse: any) => {
+					callback: (paymentResponse) => {
 						closePaymentModal();
 						if (String(paymentResponse?.status ?? "").toLowerCase() !== "successful") {
 							setCardResult("Flutterwave did not report a successful payment. You can try again.");
@@ -305,10 +346,11 @@ export default function PortalPaymentsRoute() {
 				return;
 			}
 
-			if (selectedInvoice.currency !== "NGN") throw new Error("Only Nigerian Naira bank accounts are configured. Contact terminal finance about this invoice.");
+			if (payableCurrency !== "NGN") throw new Error("Only Nigerian Naira bank accounts are configured. Contact terminal finance about this payment.");
 			if (!proofFile) throw new Error("Upload proof of payment for your bank transfer.");
 			const form = new FormData();
-			form.set("invoice_id", selectedInvoice.id);
+			if (isCreditRemittance && creditApplicationId) form.set("credit_application_id", creditApplicationId);
+			else if (selectedInvoice) form.set("invoice_id", selectedInvoice.id);
 			form.set("amount", String(amountToPay));
 			form.set("method", "BANK_TRANSFER");
 			form.set("bank_reference", formRef.trim());
@@ -321,7 +363,7 @@ export default function PortalPaymentsRoute() {
 			setFormAmount("");
 			setFormRef("");
 			setProofFile(null);
-			setCardResult("Transfer proof submitted. A terminal finance operator must approve it.");
+			setCardResult(isCreditRemittance ? "Transfer proof submitted for this credit application. A terminal finance operator must approve it." : "Transfer proof submitted. A terminal finance operator must approve it.");
 			await load();
 			navigate("/portal/payments");
 		} catch (reason) {
@@ -332,8 +374,8 @@ export default function PortalPaymentsRoute() {
 	};
 
 	const exportCsv = () => {
-		const columns = ["Receipt", "Payment reference", "Invoice", "Method", "Amount", "Received", "Bank reference", "Status"];
-		const rows = filtered.map((payment) => [payment.receipt_number, payment.payment_reference, payment.invoice_number, methodName(payment.method), payment.amount, payment.received_at, payment.bank_reference, statusName(payment.status)]);
+		const columns = ["Receipt", "Payment reference", "Invoice / credit application", "Method", "Amount", "Received", "Bank reference", "Status"];
+		const rows = filtered.map((payment) => [payment.receipt_number, payment.payment_reference, payment.credit_application_id ? `${payment.credit_tier_name || "Credit application"} · ${payment.credit_application_id}` : payment.invoice_number, methodName(payment.method), payment.amount, payment.received_at, payment.bank_reference, statusName(payment.status)]);
 		const csv = [columns, ...rows].map((row) => row.map((value) => "\"" + String(value ?? "").replaceAll("\"", "\"\"") + "\"").join(",")).join("\r\n");
 		const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
 		const anchor = document.createElement("a");
@@ -348,7 +390,15 @@ export default function PortalPaymentsRoute() {
 	const closeRemittancePage = () => navigate("/portal/payments");
 	const remittanceForm = (
 		<form onSubmit={submitRemittance} className="space-y-5">
-			<label className="block text-xs font-semibold text-ink-soft">
+			{isCreditRemittance ? (
+				creditApplication ? <section className="rounded-xl border border-line bg-sand/50 p-4">
+					<div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-soft">Approved credit application</p><h2 className="mt-1 font-display text-lg font-bold text-ink">{creditApplication.tier_name || "Credit application"}</h2><p className="mt-1 font-mono text-[11px] text-ink-soft">Application {creditApplication.id}</p></div><span className="rounded-full border border-line bg-paper px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink">{creditApplication.status.replaceAll("_", " ")}</span></div>
+					<div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="rounded-lg bg-paper p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">Approved amount</p><p className="mt-1 font-mono text-sm font-bold text-ink">{money(creditApplication.requested_limit)}</p></div><div className="rounded-lg bg-paper p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">Paid</p><p className="mt-1 font-mono text-sm font-bold text-ink">{money(creditApplication.paid_amount)}</p></div><div className="rounded-lg bg-paper p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">Still due</p><p className="mt-1 font-mono text-sm font-bold text-orange-deep">{money(creditApplication.balance_due)}</p></div></div>
+					{creditApplication.payment_terms && <p className="mt-3 text-xs text-ink-soft">Approved terms · {creditApplication.payment_terms}</p>}
+					{creditApplication.available_to_pay <= 0 && creditApplication.balance_due > 0 && <p role="status" className="mt-3 rounded-lg border border-orange/25 bg-orange/10 p-3 text-xs leading-5 text-orange-deep">A payment for this application is awaiting finance review. You can submit another payment after the pending transfer is reviewed.</p>}
+					{creditApplication.balance_due <= 0 && <p role="status" className="mt-3 rounded-lg border border-teal/25 bg-teal/10 p-3 text-xs leading-5 text-teal-deep">This approved credit application has been paid in full.</p>}
+				</section> : <p role="alert" className="rounded-lg bg-coral/5 p-3 text-sm text-coral">The requested credit application could not be found.</p>
+			) : <label className="block text-xs font-semibold text-ink-soft">
 				Invoice
 				<select required value={formInvoice} onChange={(event) => {
 					const nextInvoice = invoices.find((invoice) => invoice.id === event.target.value);
@@ -359,31 +409,31 @@ export default function PortalPaymentsRoute() {
 					<option value="">Select an open invoice</option>
 					{invoices.filter((invoice) => invoice.balance > 0 && invoice.display_status !== "Void").map((invoice) => <option key={invoice.id} value={invoice.id}>{invoice.invoice_number} · {invoice.shipment_reference || "shipment"} · B/L {invoice.bill_of_lading || "—"} · {money(invoice.balance, invoice.currency)} due</option>)}
 				</select>
-			</label>
-			{selectedInvoice && (
+			</label>}
+			{((!isCreditRemittance && selectedInvoice) || (isCreditRemittance && creditApplication?.status === "APPROVED" && availableToPay > 0)) && (
 				<div className="rounded-lg border border-line bg-sand/50 p-4">
 					<div className="flex flex-wrap items-center justify-between gap-2">
-						<div><p className="text-xs font-semibold text-ink">{selectedInvoice.invoice_number} · {selectedInvoice.category}</p><p className="mt-1 text-xs text-ink-soft">Remaining balance</p></div>
-						<p className="font-mono text-sm font-semibold text-ink">{money(selectedInvoice.balance, selectedInvoice.currency)}</p>
+						<div><p className="text-xs font-semibold text-ink">{isCreditRemittance ? `${creditApplication?.tier_name || "Approved credit"} payment` : `${selectedInvoice?.invoice_number} · ${selectedInvoice?.category}`}</p><p className="mt-1 text-xs text-ink-soft">{isCreditRemittance ? "Available to pay" : "Remaining balance"}</p></div>
+						<p className="font-mono text-sm font-semibold text-ink">{money(availableToPay, payableCurrency)}</p>
 					</div>
 					<div className="mt-3 grid gap-3 sm:grid-cols-2">
-						<label className="block text-xs font-semibold text-ink-soft">{formMethod === "CARD" ? `Amount (fixed to invoice balance · ${selectedInvoice.currency})` : `Amount (${selectedInvoice.currency})`}<Input required min="0.01" max={selectedInvoice.balance} step="0.01" type="number" value={formMethod === "CARD" ? String(selectedInvoice.balance) : formAmount} onChange={(event) => setFormAmount(event.target.value)} disabled={formMethod === "CARD"} className="mt-1.5 border-line bg-paper disabled:cursor-not-allowed disabled:bg-sand" /></label>
+						<label className="block text-xs font-semibold text-ink-soft">{formMethod === "CARD" ? `Amount (fixed · ${payableCurrency})` : `Amount (${payableCurrency})`}<Input required min="0.01" max={availableToPay} step="0.01" type="number" value={formMethod === "CARD" ? String(availableToPay) : formAmount} onChange={(event) => setFormAmount(event.target.value)} disabled={formMethod === "CARD"} className="mt-1.5 border-line bg-paper disabled:cursor-not-allowed disabled:bg-sand" /></label>
 						<label className="block text-xs font-semibold text-ink-soft">Payment method<select value={formMethod} onChange={(event) => {
 							const method = event.target.value;
 							setFormMethod(method);
-							if (method === "CARD") setFormAmount(String(selectedInvoice.balance));
-						}} className="mt-1.5 h-10 w-full rounded-md border border-line bg-paper px-3 text-sm text-ink"><option value="BANK_TRANSFER">Bank transfer</option>{cardEnabled && selectedInvoice.currency === "NGN" && <option value="CARD">Card · Flutterwave</option>}</select></label>
+							if (method === "CARD") setFormAmount(String(availableToPay));
+						}} className="mt-1.5 h-10 w-full rounded-md border border-line bg-paper px-3 text-sm text-ink"><option value="BANK_TRANSFER">Bank transfer</option>{cardEnabled && payableCurrency === "NGN" && <option value="CARD">Card · Flutterwave</option>}</select></label>
 					</div>
 				</div>
 			)}
-			{formMethod === "BANK_TRANSFER" && (
+			{formMethod === "BANK_TRANSFER" && (!isCreditRemittance || creditCanPay) && (
 				<>
 					<section className="space-y-3 rounded-xl border border-line bg-paper p-4">
 						<div>
 							<h3 className="text-sm font-semibold text-ink">Company bank account</h3>
 							<p className="mt-1 text-xs leading-5 text-ink-soft">Use the labeled details below to make your bank transfer. This account accepts Nigerian Naira (NGN).</p>
 						</div>
-						{selectedInvoice && selectedInvoice.currency !== "NGN" && <p role="note" className="rounded-md border border-orange/30 bg-orange/10 p-3 text-xs leading-5 text-orange-deep">This invoice is in {selectedInvoice.currency}. The configured bank account accepts NGN only; contact terminal finance for payment instructions.</p>}
+						{payableCurrency !== "NGN" && <p role="note" className="rounded-md border border-orange/30 bg-orange/10 p-3 text-xs leading-5 text-orange-deep">This payment is in {payableCurrency}. The configured bank account accepts NGN only; contact terminal finance for payment instructions.</p>}
 						{bankAccounts.filter((account) => account.currency === "NGN").length ? bankAccounts.filter((account) => account.currency === "NGN").map((account, index) => (
 							<article key={account.id ?? index} className="rounded-lg bg-sand/60 p-4">
 								<div className="flex flex-wrap items-start justify-between gap-3">
@@ -434,29 +484,29 @@ export default function PortalPaymentsRoute() {
 					<p className="rounded-md bg-sand p-3 text-xs leading-5 text-ink-soft">Bank transfer payments stay pending until a terminal finance operator reviews your proof and approves the payment.</p>
 				</>
 			)}
-			{formMethod === "CARD" && <p className="rounded-md bg-sky/10 p-3 text-xs leading-5 text-sky-deep">You will continue to Flutterwave’s secure card checkout. The invoice is updated only after the server verifies the transaction with Flutterwave.</p>}
+			{formMethod === "CARD" && (!isCreditRemittance || creditCanPay) && <p className="rounded-md bg-sky/10 p-3 text-xs leading-5 text-sky-deep">You will continue to Flutterwave’s secure card checkout. The {isCreditRemittance ? "credit application" : "invoice"} is updated only after the server verifies the transaction with Flutterwave.</p>}
 			{formError && <p role="alert" className="rounded-lg bg-coral/5 p-3 text-sm text-coral">{formError}</p>}
-			<div className="flex justify-end gap-2 border-t border-line pt-4"><Button type="button" variant="outline" onClick={closeRemittancePage} disabled={saving}>Cancel</Button><Button type="submit" disabled={saving || loading || verifyingCard || !selectedInvoice || (formMethod === "CARD" && (!cardEnabled || selectedInvoice.currency !== "NGN")) || (formMethod === "BANK_TRANSFER" && selectedInvoice.currency !== "NGN")} className="bg-orange text-white hover:bg-orange-deep">{saving ? "Submitting…" : formMethod === "CARD" ? "Continue to Flutterwave" : "Submit transfer proof"}</Button></div>
+			{(!isCreditRemittance || creditCanPay) && <div className="flex justify-end gap-2 border-t border-line pt-4"><Button type="button" variant="outline" onClick={closeRemittancePage} disabled={saving}>Cancel</Button><Button type="submit" disabled={saving || loading || verifyingCard || (isCreditRemittance ? !creditCanPay : !selectedInvoice) || (formMethod === "CARD" && (!cardEnabled || payableCurrency !== "NGN")) || (formMethod === "BANK_TRANSFER" && payableCurrency !== "NGN")} className="bg-orange text-white hover:bg-orange-deep">{saving ? "Submitting…" : formMethod === "CARD" ? "Continue to Flutterwave" : "Submit transfer proof"}</Button></div>}
 		</form>
 	);
 
 	return (
 		<AppShell title="Payments" eyebrow="Stakeholder Receipts & Remittances">
-			<WorkspacePageHeader eyebrow={isRemittancePage ? "Treasury · New payment" : "Treasury & settlement desk"} title={isRemittancePage ? "Pay an invoice" : "Payment receipts & remittances"} detail={isRemittancePage ? "Choose an operator-issued or overstay invoice, then pay by bank transfer or available card checkout." : "Review receipts, submit transfer proof, and track payment approvals."} actions={isRemittancePage ? <Button variant="outline" onClick={closeRemittancePage} className="border-line bg-paper text-ink">Back to payments</Button> : <>
+			<WorkspacePageHeader eyebrow={isRemittancePage ? (isCreditRemittance ? "Credit · Payment" : "Treasury · New payment") : "Treasury & settlement desk"} title={isRemittancePage ? (isCreditRemittance ? "Pay approved credit" : "Pay an invoice") : "Payment receipts & remittances"} detail={isRemittancePage ? (isCreditRemittance ? "This payment is linked to the credit application you selected." : "Choose an operator-issued or overstay invoice, then pay by bank transfer or available card checkout.") : "Review receipts, submit transfer proof, and track payment approvals."} actions={isRemittancePage ? <Button variant="outline" onClick={closeRemittancePage} className="border-line bg-paper text-ink">Back to payments</Button> : <>
 				<Button variant="outline" onClick={exportCsv} disabled={!filtered.length} className="border-line bg-paper text-ink"><Download className="size-4" /> Export CSV</Button>
 				<Button variant="outline" onClick={() => void load()} disabled={loading} aria-label="Refresh payments" className="border-line bg-paper text-ink"><RefreshCw className={"size-4 " + (loading ? "animate-spin" : "")} /></Button>
 				<Link to="/portal/payments/remittance" className={"inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold text-white " + (loading || !invoices.some((invoice) => invoice.balance > 0 && invoice.display_status !== "Void") ? "pointer-events-none bg-ink/30" : "bg-orange hover:bg-orange-deep")} aria-disabled={loading || !invoices.some((invoice) => invoice.balance > 0 && invoice.display_status !== "Void")}><Upload className="size-4" /> Pay an invoice</Link>
 			</>} />
 			{error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-coral/30 bg-coral/5 p-4 text-sm text-coral"><span>{error}</span><Button variant="outline" size="sm" disabled={loading} onClick={() => void load()}>{loading ? "Retrying…" : "Retry"}</Button></div>}
 			{cardResult && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal/30 bg-teal/5 p-4 text-sm text-teal-deep"><span>{verifyingCard ? "Verifying card payment…" : cardResult}</span>{cardReturn && <Button variant="outline" size="sm" disabled={verifyingCard} onClick={() => void runCardVerification(cardReturn.txRef, cardReturn.transactionId)}>Retry verification</Button>}</div>}
-			{isRemittancePage ? <section className="max-w-3xl rounded-xl bg-paper p-5 ring-1 ring-line sm:p-7">{loading ? <p className="py-8 text-center text-sm text-ink-soft">Loading invoices and payment accounts…</p> : invoices.some((invoice) => invoice.balance > 0 && invoice.display_status !== "Void") ? remittanceForm : <div className="py-10 text-center"><Wallet className="mx-auto size-8 text-ink-soft" /><h2 className="mt-3 font-semibold text-ink">No open invoices</h2><p className="mt-1 text-sm text-ink-soft">When terminal or overstay charges are invoiced, you can pay them here.</p><Link to="/portal/invoices" className="mt-4 inline-flex text-sm font-semibold text-orange-deep">View invoices</Link></div>}</section> : <>
+			{isRemittancePage ? <section className="max-w-3xl rounded-xl bg-paper p-5 ring-1 ring-line sm:p-7">{loading ? <p className="py-8 text-center text-sm text-ink-soft">{isCreditRemittance ? "Loading the selected credit application and payment accounts…" : "Loading invoices and payment accounts…"}</p> : isCreditRemittance ? creditApplication ? remittanceForm : <div className="py-10 text-center"><Wallet className="mx-auto size-8 text-ink-soft" /><h2 className="mt-3 font-semibold text-ink">Credit application unavailable</h2><p className="mt-1 text-sm text-ink-soft">This credit application could not be loaded for your organisation.</p><Button variant="outline" className="mt-4" onClick={() => void load()}>Retry</Button></div> : invoices.some((invoice) => invoice.balance > 0 && invoice.display_status !== "Void") ? remittanceForm : <div className="py-10 text-center"><Wallet className="mx-auto size-8 text-ink-soft" /><h2 className="mt-3 font-semibold text-ink">No open invoices</h2><p className="mt-1 text-sm text-ink-soft">When terminal or overstay charges are invoiced, you can pay them here.</p><Link to="/portal/invoices" className="mt-4 inline-flex text-sm font-semibold text-orange-deep">View invoices</Link></div>}</section> : <>
 				<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Reconciled receipts" value={loading ? "…" : money(settled.reduce((sum, payment) => sum + payment.amount, 0))} detail={settled.length + " receipts applied"} tone="success" icon={CheckCircle2} /><Metric label="Awaiting review" value={loading ? "…" : money(pending.reduce((sum, payment) => sum + payment.amount, 0))} detail={pending.length + " pending or unallocated"} tone="warning" icon={Wallet} /><Metric label="Receipt count" value={loading ? "…" : String(payments.length)} detail="Saved payment records" icon={Wallet} /><Metric label="Open invoices" value={loading ? "…" : String(invoices.filter((invoice) => invoice.balance > 0).length)} detail="Available for payment" tone="info" icon={CreditCard} /></div>
 				<section className="rounded-xl bg-paper ring-1 ring-line"><div className="flex flex-wrap items-center gap-2 border-b border-line p-4"><div className="relative min-w-[240px] flex-1"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search receipt, invoice, or reference..." className="h-10 border-line bg-sand pl-9 text-sm" /></div><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-10 rounded-md border border-line bg-paper px-3 text-xs text-ink"><option value="ALL">All statuses</option>{["PENDING", "UNALLOCATED", "RECONCILED", "FAILED"].map((status) => <option key={status} value={status}>{statusName(status)}</option>)}</select></div>
-					<div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead><tr className="border-b border-line bg-sand/40 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft"><th className="px-4 py-3 font-medium">Receipt</th><th className="px-4 py-3 font-medium">Invoice</th><th className="px-4 py-3 font-medium">Method / reference</th><th className="px-4 py-3 font-medium">Amount</th><th className="px-4 py-3 font-medium">Received</th><th className="px-4 py-3 font-medium">Status</th><th className="px-4 py-3" /></tr></thead><tbody className="divide-y divide-line">{filtered.map((payment) => <tr key={payment.id} className="hover:bg-sand/50"><td className="px-4 py-3"><p className="font-mono text-xs font-semibold text-orange-deep">{payment.receipt_number}</p><p className="mt-1 font-mono text-[10px] text-ink-soft">{payment.payment_reference}</p></td><td className="px-4 py-3 font-mono text-xs text-ink">{payment.invoice_number || "Unallocated"}</td><td className="px-4 py-3 text-xs text-ink-soft">{methodName(payment.method)}<br /><span className="font-mono">{payment.bank_reference || "—"}</span></td><td className="px-4 py-3 font-mono text-xs font-semibold text-ink">{money(payment.amount, payment.currency)}</td><td className="px-4 py-3 text-xs text-ink-soft">{date(payment.received_at)}</td><td className="px-4 py-3"><StatusBadge label={statusName(payment.status)} tone={statusTone(statusName(payment.status))} /></td><td className="px-4 py-3 text-right"><Button variant="ghost" size="sm" onClick={() => setSelectedReceipt(payment)} aria-label={"View receipt " + payment.receipt_number}><Eye className="size-4" /></Button></td></tr>)}</tbody></table></div>
+					<div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead><tr className="border-b border-line bg-sand/40 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft"><th className="px-4 py-3 font-medium">Receipt</th><th className="px-4 py-3 font-medium">Invoice / credit application</th><th className="px-4 py-3 font-medium">Method / reference</th><th className="px-4 py-3 font-medium">Amount</th><th className="px-4 py-3 font-medium">Received</th><th className="px-4 py-3 font-medium">Status</th><th className="px-4 py-3" /></tr></thead><tbody className="divide-y divide-line">{filtered.map((payment) => <tr key={payment.id} className="hover:bg-sand/50"><td className="px-4 py-3"><p className="font-mono text-xs font-semibold text-orange-deep">{payment.receipt_number}</p><p className="mt-1 font-mono text-[10px] text-ink-soft">{payment.payment_reference}</p></td><td className="px-4 py-3 font-mono text-xs text-ink">{payment.credit_application_id ? `${payment.credit_tier_name || "Credit application"} · ${payment.credit_application_id}` : payment.invoice_number || "Unallocated"}</td><td className="px-4 py-3 text-xs text-ink-soft">{methodName(payment.method)}<br /><span className="font-mono">{payment.bank_reference || "—"}</span></td><td className="px-4 py-3 font-mono text-xs font-semibold text-ink">{money(payment.amount, payment.currency)}</td><td className="px-4 py-3 text-xs text-ink-soft">{date(payment.received_at)}</td><td className="px-4 py-3"><StatusBadge label={statusName(payment.status)} tone={statusTone(statusName(payment.status))} /></td><td className="px-4 py-3 text-right"><Button variant="ghost" size="sm" onClick={() => setSelectedReceipt(payment)} aria-label={"View receipt " + payment.receipt_number}><Eye className="size-4" /></Button></td></tr>)}</tbody></table></div>
 					{loading && <p className="p-10 text-center text-sm text-ink-soft">Loading payment records…</p>}{!loading && !error && !filtered.length && <p className="p-10 text-center text-sm text-ink-soft">No payments match your filters.</p>}<div className="border-t border-line px-4 py-3 font-mono text-[10px] text-ink-soft">Showing {filtered.length} of {payments.length} receipt records</div>
 				</section>
 			</>}
-			{!isRemittancePage && selectedReceipt && <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" onMouseDown={(event) => event.target === event.currentTarget && setSelectedReceipt(null)}><div role="dialog" aria-modal="true" aria-labelledby="receipt-title" className="w-full max-w-md rounded-xl bg-paper p-6 shadow-2xl ring-1 ring-line"><div className="flex items-start justify-between"><div><p className="font-mono text-[10px] uppercase tracking-[0.14em] text-orange">Receipt details</p><h3 id="receipt-title" className="mt-1 font-display text-xl font-bold text-ink">{selectedReceipt.receipt_number}</h3></div><Button variant="ghost" size="sm" onClick={() => setSelectedReceipt(null)}>Close</Button></div><div className="mt-5 space-y-3 text-sm"><Detail label="Payment reference" value={selectedReceipt.payment_reference} /><Detail label="Invoice" value={selectedReceipt.invoice_number || "Unallocated"} /><Detail label="Amount" value={money(selectedReceipt.amount, selectedReceipt.currency)} /><Detail label="Method" value={methodName(selectedReceipt.method)} /><Detail label="Bank reference" value={selectedReceipt.bank_reference || "—"} /><Detail label="Received" value={date(selectedReceipt.received_at)} /><Detail label="Status" value={statusName(selectedReceipt.status)} />{selectedReceipt.proof_available && <Detail label="Payment proof" value="Submitted for finance review" />}</div></div></div>}
+			{!isRemittancePage && selectedReceipt && <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" onMouseDown={(event) => event.target === event.currentTarget && setSelectedReceipt(null)}><div role="dialog" aria-modal="true" aria-labelledby="receipt-title" className="w-full max-w-md rounded-xl bg-paper p-6 shadow-2xl ring-1 ring-line"><div className="flex items-start justify-between"><div><p className="font-mono text-[10px] uppercase tracking-[0.14em] text-orange">Receipt details</p><h3 id="receipt-title" className="mt-1 font-display text-xl font-bold text-ink">{selectedReceipt.receipt_number}</h3></div><Button variant="ghost" size="sm" onClick={() => setSelectedReceipt(null)}>Close</Button></div><div className="mt-5 space-y-3 text-sm"><Detail label="Payment reference" value={selectedReceipt.payment_reference} /><Detail label={selectedReceipt.credit_application_id ? "Credit application" : "Invoice"} value={selectedReceipt.credit_application_id ? `${selectedReceipt.credit_tier_name || "Approved credit"} · ${selectedReceipt.credit_application_id}` : selectedReceipt.invoice_number || "Unallocated"} /><Detail label="Amount" value={money(selectedReceipt.amount, selectedReceipt.currency)} /><Detail label="Method" value={methodName(selectedReceipt.method)} /><Detail label="Bank reference" value={selectedReceipt.bank_reference || "—"} /><Detail label="Received" value={date(selectedReceipt.received_at)} /><Detail label="Status" value={statusName(selectedReceipt.status)} />{selectedReceipt.proof_available && <Detail label="Payment proof" value="Submitted for finance review" />}</div></div></div>}
 		</AppShell>
 	);
 }

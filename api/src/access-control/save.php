@@ -7,10 +7,12 @@ try {
     $body = access_control_json_body();
     $scope = ($my_details->account_type ?? "") === "system" ? "system" : "organisation";
     $name = trim((string)($body["name"] ?? ""));
+    $description = trim((string)($body["description"] ?? ""));
     $groupId = trim((string)($body["id"] ?? ""));
     access_control_require_group_page_action($conn, $my_details, $groupId === "" ? "add" : "edit");
     $permissions = $body["permissions"] ?? [];
     if ($name === "" || mb_strlen($name) > 100) throw new RuntimeException("Enter an access group name up to 100 characters.");
+    if (mb_strlen($description) > 500) throw new RuntimeException("Keep the access group description under 500 characters.");
     if (!is_array($permissions)) throw new RuntimeException("Choose at least one valid page permission.");
     $organisationId = $scope === "organisation" ? (string)($my_details->organisation_id ?? "") : null;
     $validPages = array_column(access_control_catalog($conn, $scope, $organisationId)[$scope], null, "key");
@@ -35,13 +37,13 @@ try {
         $check = $conn->prepare("SELECT id FROM access_groups WHERE id = :id AND scope = :scope AND (organisation_id <=> :organisation_id) FOR UPDATE");
         $check->execute([":id" => $groupId, ":scope" => $scope, ":organisation_id" => $organisationId]);
         if (!$check->fetchColumn()) throw new RuntimeException("Access group was not found.");
-        $update = $conn->prepare("UPDATE access_groups SET name = :name WHERE id = :id");
-        $update->execute([":name" => $name, ":id" => $groupId]);
+        $update = $conn->prepare("UPDATE access_groups SET name = :name, description = :description WHERE id = :id");
+        $update->execute([":name" => $name, ":description" => $description, ":id" => $groupId]);
         $conn->prepare("DELETE FROM access_group_permissions WHERE access_group_id = :id")->execute([":id" => $groupId]);
     } else {
         $groupId = generateId();
-        $insert = $conn->prepare("INSERT INTO access_groups (id, scope, organisation_id, name, created_by) VALUES (:id, :scope, :organisation_id, :name, :created_by)");
-        $insert->execute([":id" => $groupId, ":scope" => $scope, ":organisation_id" => $organisationId, ":name" => $name, ":created_by" => $my_details->id]);
+        $insert = $conn->prepare("INSERT INTO access_groups (id, scope, organisation_id, name, description, created_by) VALUES (:id, :scope, :organisation_id, :name, :description, :created_by)");
+        $insert->execute([":id" => $groupId, ":scope" => $scope, ":organisation_id" => $organisationId, ":name" => $name, ":description" => $description, ":created_by" => $my_details->id]);
     }
     $permissionInsert = $conn->prepare("INSERT INTO access_group_permissions (access_group_id, page_key, action_key) VALUES (:group_id, :page_key, :action_key)");
     foreach ($cleanPermissions as [$page, $action]) $permissionInsert->execute([":group_id" => $groupId, ":page_key" => $page, ":action_key" => $action]);

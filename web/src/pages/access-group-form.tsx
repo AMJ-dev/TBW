@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { AppShell, WorkspacePageHeader } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { http, type Resp } from "@/lib/httpClient";
 import { accessActionLabel } from "@/lib/accessActions";
 import UserContext from "@/lib/userContext";
@@ -11,7 +12,7 @@ import { toast } from "sonner";
 
 type AccessPage = { key: string; name: string; path: string; scope: "system" | "organisation"; actions: string[] };
 type AccessPermission = { page_key: string; action_key: string };
-type AccessGroup = { id: string; name: string; permissions: AccessPermission[] };
+type AccessGroup = { id: string; name: string; description?: string; permissions: AccessPermission[] };
 type AccessUser = { id: string; full_name: string; access_group_id: string | null; is_organisation_admin: boolean; is_system_admin: boolean };
 type AccessPayload = { pages?: AccessPage[]; groups?: AccessGroup[]; users?: AccessUser[] };
 
@@ -31,6 +32,7 @@ export function AccessGroupFormRoute() {
 	const [groups, setGroups] = useState<AccessGroup[]>([]);
 	const [users, setUsers] = useState<AccessUser[]>([]);
 	const [name, setName] = useState("");
+	const [description, setDescription] = useState("");
 	const [selected, setSelected] = useState<Set<string>>(new Set());
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
@@ -53,10 +55,12 @@ export function AccessGroupFormRoute() {
 				const group = nextGroups.find((item) => item.id === groupId);
 				if (!group) throw new Error("This access group could not be found.");
 				setName(group.name);
+				setDescription(group.description ?? "");
 				const validPermissions = new Set(nextPages.flatMap((page) => page.actions.map((action) => permissionId(page.key, action))));
 				setSelected(new Set(group.permissions.map((permission) => permissionId(permission.page_key, permission.action_key)).filter((key) => validPermissions.has(key))));
 			} else {
 				setName("");
+				setDescription("");
 				setSelected(new Set());
 			}
 		} catch (reason) {
@@ -106,7 +110,7 @@ export function AccessGroupFormRoute() {
 				const [page_key, action_key] = key.split(":");
 				return { page_key, action_key };
 			});
-			const response = await http.post("/access-control/save/", { id: groupId || undefined, name: name.trim(), permissions });
+			const response = await http.post("/access-control/save/", { id: groupId || undefined, name: name.trim(), description: description.trim(), permissions });
 			const result = response.data as Resp;
 			if (result.error) throw new Error(result.data || "Could not save this access group.");
 			toast.success(groupId ? "Access group updated." : "Access group created.");
@@ -136,6 +140,7 @@ export function AccessGroupFormRoute() {
 					<div className="p-5 sm:p-6">
 						<div className="flex items-center gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-xl bg-orange/10 text-orange-deep"><KeyRound className="size-5" /></div><div><p className="font-display text-base font-bold text-ink">Group details</p><p className="mt-0.5 text-xs text-ink-soft">Choose a name people will recognize when assigning access.</p></div></div>
 						<label className="mt-5 block max-w-2xl text-xs font-semibold text-ink-soft">Access group name<Input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} placeholder="For example: Gate In" className="mt-1.5 h-12 border-line bg-sand text-ink" /></label>
+						<label className="mt-4 block max-w-2xl text-xs font-semibold text-ink-soft">Description <span className="font-normal">(optional)</span><Textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} rows={3} placeholder="Briefly explain what this group can access and who it is for." className="mt-1.5 border-line bg-sand text-ink" /><span className="mt-1 block text-right font-normal">{description.length}/500</span></label>
 					</div>
 					<div className="border-t border-line bg-sand/60 p-5 lg:border-l lg:border-t-0 sm:p-6">
 						<p className="font-mono text-[10px] uppercase tracking-[.14em] text-ink-soft">Current selection</p>

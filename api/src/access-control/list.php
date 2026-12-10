@@ -7,7 +7,7 @@ try {
     $scope = ($my_details->account_type ?? "") === "system" ? "system" : "organisation";
     access_control_require_group_page_action($conn, $my_details, "view");
     $organisationId = $scope === "organisation" ? (string)($my_details->organisation_id ?? "") : null;
-    $groupQuery = $conn->prepare("SELECT g.id, g.name, g.scope, g.organisation_id, g.created_at, g.updated_at, COUNT(DISTINCT p.page_key, p.action_key) AS permission_count, COUNT(DISTINCT u.id) AS assigned_users FROM access_groups g LEFT JOIN access_group_permissions p ON p.access_group_id = g.id LEFT JOIN users u ON u.access_group_id = g.id WHERE g.scope = :scope AND (g.organisation_id <=> :organisation_id) GROUP BY g.id ORDER BY g.name");
+    $groupQuery = $conn->prepare("SELECT g.id, g.name, g.description, g.scope, g.organisation_id, g.created_at, g.updated_at, COUNT(DISTINCT p.page_key, p.action_key) AS permission_count, COUNT(DISTINCT u.id) AS assigned_users FROM access_groups g LEFT JOIN access_group_permissions p ON p.access_group_id = g.id LEFT JOIN users u ON u.access_group_id = g.id WHERE g.scope = :scope AND (g.organisation_id <=> :organisation_id) GROUP BY g.id ORDER BY g.name");
     $groupQuery->execute([":scope" => $scope, ":organisation_id" => $organisationId]);
     $groups = $groupQuery->fetchAll(PDO::FETCH_ASSOC);
     foreach ($groups as &$group) {

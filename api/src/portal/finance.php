@@ -65,11 +65,14 @@ if ($method === "GET") {
 
         $paymentQuery = $conn->prepare("
             SELECT p.id, p.payment_reference, p.receipt_number, p.invoice_id,
-                   i.invoice_number, p.amount, p.currency, p.method, p.bank_reference,
+                   i.invoice_number, p.credit_application_id, ct.name AS credit_tier_name,
+                   p.amount, p.currency, p.method, p.bank_reference,
                    (p.proof_of_payment IS NOT NULL AND p.proof_of_payment <> '') AS proof_available,
                    p.status, p.received_at, p.created_at
             FROM finance_payments p
             LEFT JOIN finance_invoices i ON i.id = p.invoice_id AND i.organisation_id = p.organisation_id
+            LEFT JOIN credit_applications ca ON ca.id = p.credit_application_id AND ca.organisation_id = p.organisation_id
+            LEFT JOIN finance_credit_tiers ct ON ct.id = ca.credit_tier_id
             WHERE p.organisation_id = :organisation_id
             ORDER BY p.received_at DESC, p.created_at DESC
             LIMIT 1000
@@ -118,6 +121,7 @@ if ($method !== "POST") {
 }
 
 $invoiceId = trim((string) ($_POST["invoice_id"] ?? ""));
+$creditApplicationId = trim((string) ($_POST["credit_application_id"] ?? ""));
 $amountRaw = trim((string) ($_POST["amount"] ?? ""));
 $paymentMethod = strtoupper(trim((string) ($_POST["method"] ?? "")));
 $bankReference = trim((string) ($_POST["bank_reference"] ?? ""));
@@ -125,8 +129,8 @@ $receivedAtRaw = trim((string) ($_POST["received_at"] ?? ""));
 $allowedMethods = ["BANK_TRANSFER"];
 $receivedAt = $receivedAtRaw === "" ? new DateTime() : DateTime::createFromFormat("!Y-m-d\\TH:i", $receivedAtRaw);
 
-if ($invoiceId === "" || !is_numeric($amountRaw) || !is_finite((float) $amountRaw) || (float) $amountRaw <= 0 || (float) $amountRaw > 99999999999999.99 || !in_array($paymentMethod, $allowedMethods, true) || !$receivedAt || $receivedAt->format("Y-m-d\\TH:i") !== $receivedAtRaw || $bankReference === "" || strlen($bankReference) > 150) {
-    finance_reply(true, "Select an open invoice, enter the transfer reference and time, and upload proof of payment.", null, 422);
+if (($invoiceId === "") === ($creditApplicationId === "") || !is_numeric($amountRaw) || !is_finite((float) $amountRaw) || (float) $amountRaw <= 0 || (float) $amountRaw > 99999999999999.99 || !in_array($paymentMethod, $allowedMethods, true) || !$receivedAt || $receivedAt->format("Y-m-d\\TH:i") !== $receivedAtRaw || $bankReference === "" || strlen($bankReference) > 150) {
+    finance_reply(true, "Select one invoice or approved credit application, enter the transfer reference and time, and upload proof of payment.", null, 422);
 }
 
 $proofPath = null;
@@ -135,18 +139,28 @@ try {
     finance_expire_stale_flutterwave_payments($conn);
     $conn->beginTransaction();
     $invoiceNumber = null;
-    $invoiceQuery = $conn->prepare("SELECT invoice_number, amount, currency FROM finance_invoices WHERE id = :id AND organisation_id = :organisation_id AND status = 'ISSUED' LIMIT 1 FOR UPDATE");
-    $invoiceQuery->execute([":id" => $invoiceId, ":organisation_id" => $organisationId]);
-    $invoice = $invoiceQuery->fetch(PDO::FETCH_ASSOC);
-    if (!$invoice) finance_abort("Select an open invoice belonging to your organisation.");
-    if (strtoupper((string) $invoice["currency"]) !== "NGN") finance_abort("Bank transfers are currently accepted for NGN invoices only.");
-
-    $reservedQuery = $conn->prepare("SELECT COALESCE(SUM(amount), 0) FROM finance_payments WHERE invoice_id = :invoice_id AND status IN ('PENDING', 'RECONCILED')");
-    $reservedQuery->execute([":invoice_id" => $invoiceId]);
-    if ((float) $amountRaw > (float) $invoice["amount"] - (float) $reservedQuery->fetchColumn() + 0.00001) {
-        finance_abort("The remittance exceeds the invoice balance, including receipts awaiting review.");
+    $creditTierName = null;
+    $invoice = null;
+    if ($creditApplicationId !== "") {
+        $applicationQuery = $conn->prepare("SELECT a.id, a.requested_limit, a.status, t.name AS tier_name FROM credit_applications a LEFT JOIN finance_credit_tiers t ON t.id = a.credit_tier_id WHERE a.id = :id AND a.organisation_id = :organisation_id LIMIT 1 FOR UPDATE");
+        $applicationQuery->execute([":id" => $creditApplicationId, ":organisation_id" => $organisationId]);
+        $application = $applicationQuery->fetch(PDO::FETCH_ASSOC);
+        if (!$application || $application["status"] !== "APPROVED") finance_abort("Choose an approved credit application belonging to your organisation.");
+        $reservedQuery = $conn->prepare("SELECT COALESCE(SUM(amount), 0) FROM finance_payments WHERE credit_application_id = :application_id AND status IN ('PENDING', 'RECONCILED')");
+        $reservedQuery->execute([":application_id" => $creditApplicationId]);
+        if ((float) $amountRaw > (float) $application["requested_limit"] - (float) $reservedQuery->fetchColumn() + 0.00001) finance_abort("The payment exceeds this credit application's remaining balance, including transfers awaiting review.");
+        $creditTierName = (string) ($application["tier_name"] ?? "Approved credit");
+    } else {
+        $invoiceQuery = $conn->prepare("SELECT invoice_number, amount, currency FROM finance_invoices WHERE id = :id AND organisation_id = :organisation_id AND status = 'ISSUED' LIMIT 1 FOR UPDATE");
+        $invoiceQuery->execute([":id" => $invoiceId, ":organisation_id" => $organisationId]);
+        $invoice = $invoiceQuery->fetch(PDO::FETCH_ASSOC);
+        if (!$invoice) finance_abort("Select an open invoice belonging to your organisation.");
+        if (strtoupper((string) $invoice["currency"]) !== "NGN") finance_abort("Bank transfers are currently accepted for NGN invoices only.");
+        $reservedQuery = $conn->prepare("SELECT COALESCE(SUM(amount), 0) FROM finance_payments WHERE invoice_id = :invoice_id AND status IN ('PENDING', 'RECONCILED')");
+        $reservedQuery->execute([":invoice_id" => $invoiceId]);
+        if ((float) $amountRaw > (float) $invoice["amount"] - (float) $reservedQuery->fetchColumn() + 0.00001) finance_abort("The remittance exceeds the invoice balance, including receipts awaiting review.");
+        $invoiceNumber = $invoice["invoice_number"];
     }
-    $invoiceNumber = $invoice["invoice_number"];
 
     if ($bankReference !== "") {
         $referenceQuery = $conn->prepare("SELECT 1 FROM finance_payments WHERE bank_reference = :reference LIMIT 1");
@@ -160,15 +174,16 @@ try {
     $receiptNumber = "TRN-RCP-" . date("Ymd") . "-" . strtoupper(bin2hex(random_bytes(3)));
     $amount = number_format((float) $amountRaw, 2, ".", "");
     $status = "PENDING";
-    $insert = $conn->prepare("INSERT INTO finance_payments (id, payment_reference, receipt_number, organisation_id, invoice_id, amount, currency, method, bank_reference, proof_of_payment, status, received_at, created_by) VALUES (:id, :payment_reference, :receipt_number, :organisation_id, :invoice_id, :amount, :currency, :method, :bank_reference, :proof_of_payment, :status, :received_at, :created_by)");
+    $insert = $conn->prepare("INSERT INTO finance_payments (id, payment_reference, receipt_number, organisation_id, invoice_id, credit_application_id, amount, currency, method, bank_reference, proof_of_payment, status, received_at, created_by) VALUES (:id, :payment_reference, :receipt_number, :organisation_id, :invoice_id, :credit_application_id, :amount, :currency, :method, :bank_reference, :proof_of_payment, :status, :received_at, :created_by)");
     $insert->execute([
         ":id" => $id,
         ":payment_reference" => $paymentReference,
         ":receipt_number" => $receiptNumber,
         ":organisation_id" => $organisationId,
-        ":invoice_id" => $invoiceId,
+        ":invoice_id" => $invoiceId === "" ? null : $invoiceId,
+        ":credit_application_id" => $creditApplicationId === "" ? null : $creditApplicationId,
         ":amount" => $amount,
-        ":currency" => strtoupper((string) $invoice["currency"]),
+        ":currency" => $creditApplicationId !== "" ? "NGN" : strtoupper((string) $invoice["currency"]),
         ":method" => $paymentMethod,
         ":bank_reference" => $bankReference === "" ? null : $bankReference,
         ":proof_of_payment" => $proofPath,
@@ -176,7 +191,7 @@ try {
         ":received_at" => $receivedAt->format("Y-m-d H:i:s"),
         ":created_by" => $actorId
     ]);
-    finance_audit($conn, $actorId, "PORTAL_REMITTANCE_SUBMITTED", "FINANCE_PAYMENT", $id, $paymentReference, [], ["invoice_id" => $invoiceId, "invoice_number" => $invoiceNumber, "amount" => $amount, "status" => $status]);
+    finance_audit($conn, $actorId, "PORTAL_REMITTANCE_SUBMITTED", "FINANCE_PAYMENT", $id, $paymentReference, [], ["invoice_id" => $invoiceId ?: null, "invoice_number" => $invoiceNumber, "credit_application_id" => $creditApplicationId ?: null, "credit_tier_name" => $creditTierName, "amount" => $amount, "status" => $status]);
     $conn->commit();
     finance_reply(false, "Bank transfer proof submitted. A terminal finance operator must approve the payment.", ["id" => $id, "payment_reference" => $paymentReference, "receipt_number" => $receiptNumber, "status" => $status], 201);
 } catch (Throwable $e) {

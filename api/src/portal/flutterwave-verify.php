@@ -15,7 +15,7 @@ if ($paymentReference === "" || strlen($paymentReference) > 40 || $transactionId
 
 try {
     $result = finance_settle_flutterwave_payment($conn, $paymentReference, $transactionId, $organisationId);
-    finance_reply(false, "Flutterwave payment verified and applied to the invoice.", $result);
+    finance_reply(false, "Flutterwave payment verified and applied to the selected payment obligation.", $result);
 } catch (InvalidArgumentException $e) {
     finance_reply(true, $e->getMessage(), null, 422);
 } catch (Throwable $e) {

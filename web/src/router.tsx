@@ -319,6 +319,7 @@ export default function Routers() {
 						<Route path="/portal/invoices" element={<PortalInvoicesPage />} />
 						<Route path="/portal/payments" element={<PortalPaymentsPage />} />
 						<Route path="/portal/payments/remittance" element={<PortalPaymentsPage />} />
+						<Route path="/portal/payments/remittance/:creditApplicationId" element={<PortalPaymentsPage />} />
 						<Route path="/portal/statement" element={<StatementPage />} />
 						<Route path="/portal/users" element={<PortalUsersPage />} />
 						<Route path="/portal/users/invite" element={<PortalUsersPage />} />
