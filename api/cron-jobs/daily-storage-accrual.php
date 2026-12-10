@@ -254,6 +254,14 @@
             AND status IN ('SCHEDULED', 'IN_PROGRESS', 'PENDING_REVIEW', 'FURTHER_EXAMINATION')
         ");
 
+        $activeHoldQuery = $conn->prepare("
+            SELECT COUNT(*)
+            FROM portal_shipment_holds
+            WHERE shipment_id = :shipment_id
+            AND released_at IS NULL
+            AND ((container_scoped = 0 AND container_id IS NULL) OR container_id = :container_id)
+        ");
+
         $existingQuery = $conn->prepare("
             SELECT id
             FROM storage_container_daily_charges
@@ -267,12 +275,12 @@
                 id, container_id, shipment_id, config_id, container_no, container_size,
                 charge_date, stored_at, storage_day, free_days, charging_unit, base_rate,
                 rate_multiplier, daily_amount, currency_code, is_overstay,
-                is_overstay_escalated, created_at
+                is_overstay_escalated, amount_outstanding, payment_status, created_at
             ) VALUES (
                 :id, :container_id, :shipment_id, :config_id, :container_no, :container_size,
                 :charge_date, :stored_at, :storage_day, :free_days, :charging_unit, :base_rate,
                 :rate_multiplier, :daily_amount, :currency_code, :is_overstay,
-                :is_overstay_escalated, CURRENT_TIMESTAMP
+                :is_overstay_escalated, :amount_outstanding, 'UNPAID', CURRENT_TIMESTAMP
             )
         ");
 
@@ -314,6 +322,18 @@
                     $examinationQuery->execute([":container_id" => $container["id"]]);
 
                     if ((int)$examinationQuery->fetchColumn() > 0 || in_array($container["status"], ["UNDER_EXAMINATION", "EXAMINATION_SCHEDULED"], true)) {
+                        $summary["paused"]++;
+                        continue;
+                    }
+                }
+
+                if ((bool)$config["pause_on_hold"]) {
+                    $activeHoldQuery->execute([
+                        ":shipment_id" => $container["shipment_id"],
+                        ":container_id" => $container["id"]
+                    ]);
+
+                    if ((int)$activeHoldQuery->fetchColumn() > 0) {
                         $summary["paused"]++;
                         continue;
                     }
@@ -373,7 +393,8 @@
                     ":daily_amount" => $dailyAmount,
                     ":currency_code" => $config["currency_code"] ?: "NGN",
                     ":is_overstay" => $isOverstay,
-                    ":is_overstay_escalated" => $isOverstayEscalated
+                    ":is_overstay_escalated" => $isOverstayEscalated,
+                    ":amount_outstanding" => $dailyAmount
                 ]);
                 $conn->commit();
 

@@ -1,5 +1,6 @@
 <?php
-require_once dirname(__DIR__, 2) . "/include/verify-user.php";
+require_once dirname(__DIR__) . "/finance/common.php";
+finance_require_system_admin();
 
 header("Cache-Control: no-store, private");
 
@@ -87,7 +88,16 @@ try {
         if ($fieldKey === "bank_accounts") {
             $decodedAccounts = json_decode($value, true);
             if (is_array($decodedAccounts) && array_is_list($decodedAccounts)) {
-                $bankAccounts = $decodedAccounts;
+                foreach ($decodedAccounts as $account) {
+                    if (!is_array($account)) continue;
+                    $country = strtoupper(trim((string) ($account["country"] ?? $account["countryCode"] ?? "NG")));
+                    $currency = strtoupper(trim((string) ($account["currency"] ?? "NGN")));
+                    if (!in_array($country, ["NG", "NIGERIA"], true) || !in_array($currency, ["", "NGN"], true)) continue;
+                    $account["country"] = "NG";
+                    $account["currency"] = "NGN";
+                    unset($account["demo_only"]);
+                    $bankAccounts[] = $account;
+                }
             }
             continue;
         }

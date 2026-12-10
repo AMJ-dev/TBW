@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -668,14 +669,14 @@ export default function OperationsReceivingNewPage() {
       <main className="space-y-5 p-4 sm:p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div>
-            <button
+            <Button unstyled
               type="button"
               onClick={() => navigate("/operations/receiving")}
               className="mb-4 inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-ink-soft transition hover:text-ink"
             >
               <ArrowLeft size={16} />
               Back to Receiving
-            </button>
+            </Button>
 
             <h1 className="text-2xl font-semibold tracking-tight text-ink">
               New Receiving
@@ -770,14 +771,14 @@ export default function OperationsReceivingNewPage() {
                 />
               </div>
 
-              <button
+              <Button unstyled
                 type="submit"
                 disabled={loading}
                 className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? <LoaderCircle size={17} className="animate-spin" /> : <Search size={17} />}
                 {loading ? "Searching..." : "Find Shipment"}
-              </button>
+              </Button>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-soft">
@@ -824,14 +825,14 @@ export default function OperationsReceivingNewPage() {
                   </p>
                 </div>
 
-                <button
+                <Button unstyled
                   type="button"
                   onClick={resetSearch}
                   className="inline-flex cursor-pointer items-center justify-center gap-2 self-start rounded-xl border border-line px-3 py-2 text-xs font-semibold text-ink transition hover:bg-sand"
                 >
                   <Search size={14} />
                   Search another
-                </button>
+                </Button>
               </div>
 
               <div className="grid gap-4 p-5 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
@@ -975,26 +976,26 @@ export default function OperationsReceivingNewPage() {
                         <span className="font-semibold text-ink">{selectedContainers.length}</span> of {eligibleContainers.length} eligible containers selected
                       </p>
 
-                      <button
+                      <Button unstyled
                         type="button"
                         onClick={() => toggleAllEligible(true)}
                         className="cursor-pointer self-start text-xs font-semibold text-ink underline-offset-4 hover:underline sm:self-auto"
                       >
                         Select all eligible
-                      </button>
+                      </Button>
                     </div>
 
                     {saveError && <p className="mt-3 text-sm text-coral">{saveError}</p>}
 
                     <div className="mt-4 flex justify-end">
-                      <button
+                      <Button unstyled
                         type="button"
                         onClick={continueToVerification}
                         className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white transition hover:bg-ink/90"
                       >
                         Enter Container Conditions
                         <ArrowRight size={16} />
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -1127,13 +1128,13 @@ export default function OperationsReceivingNewPage() {
                                     </div>
                                   </div>
                                   {damageProofs[container.id] && (
-                                    <button
+                                    <Button unstyled
                                       type="button"
                                       onClick={() => setDamageProofs((c) => ({ ...c, [container.id]: null }))}
                                       className="mt-1.5 text-xs text-coral hover:underline"
                                     >
                                       Remove file
-                                    </button>
+                                    </Button>
                                   )}
                                 </div>
                               )}
@@ -1276,7 +1277,7 @@ export default function OperationsReceivingNewPage() {
                                       <span className="min-w-0 truncate text-xs font-medium text-ink">
                                         {file.name}
                                       </span>
-                                      <button
+                                      <Button unstyled
                                         type="button"
                                         onClick={() =>
                                           updateReceivingDocuments(
@@ -1288,7 +1289,7 @@ export default function OperationsReceivingNewPage() {
                                         className="shrink-0 text-xs font-semibold text-coral hover:underline"
                                       >
                                         Remove
-                                      </button>
+                                      </Button>
                                     </div>
                                   ))}
                                 </div>
@@ -1307,7 +1308,7 @@ export default function OperationsReceivingNewPage() {
                   )}
 
                   <div className="flex flex-col-reverse justify-between gap-3 border-t border-line pt-5 sm:flex-row">
-                    <button
+                    <Button unstyled
                       type="button"
                       onClick={() => {
                         setStep(1);
@@ -1317,9 +1318,9 @@ export default function OperationsReceivingNewPage() {
                     >
                       <ArrowLeft size={16} />
                       Back to Containers
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button unstyled
                       type="button"
                       onClick={saveReceiving}
                       disabled={saving || selectedContainers.length === 0 || locationsLoading}
@@ -1327,7 +1328,7 @@ export default function OperationsReceivingNewPage() {
                     >
                       {saving ? <LoaderCircle size={17} className="animate-spin" /> : <CheckCircle2 size={17} />}
                       {saving ? "Saving..." : "Confirm Receiving"}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </section>

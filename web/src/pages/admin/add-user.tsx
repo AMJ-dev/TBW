@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "@/components/router-link";
 import { useNavigate } from "react-router-dom";
 import {
@@ -26,15 +26,6 @@ interface OrgOption {
 	type?: string;
 }
 
-interface RoleOption {
-	id: string;
-	role_key: string;
-	role_name: string;
-	scope: "system" | "organisation";
-	description?: string;
-	is_active?: number | boolean;
-}
-
 const accountTypeMeta: Record<
 	AccountType,
 	{ title: string; detail: string; icon: typeof Building2 }
@@ -42,7 +33,7 @@ const accountTypeMeta: Record<
 	organisation: {
 		title: "Organisation user",
 		detail:
-			"Belongs to an existing organisation on the platform. Access is scoped to that organisation and the role you assign.",
+			"Belongs to an existing organisation on the platform. Page access is assigned through one access group.",
 		icon: Building2,
 	},
 	system: {
@@ -62,17 +53,6 @@ const statusLabel: Record<string, string> = {
 	approved: "Approved",
 };
 
-const INTERNAL_ROLE_KEYS = new Set([
-	"system_admin",
-	"terminal_operations",
-	"gate_officer",
-	"warehouse_yard_officer",
-	"documentation_officer",
-]);
-
-const isActive = (r: RoleOption) =>
-	r.is_active === undefined ? true : Boolean(Number(r.is_active));
-
 export default function AdminAddUsersPage() {
 	const navigate = useNavigate();
 
@@ -83,17 +63,13 @@ export default function AdminAddUsersPage() {
 	const [email, setEmail] = useState("");
 	const [phone, setPhone] = useState("");
 	const [jobTitle, setJobTitle] = useState("");
+	const [isSystemAdmin, setIsSystemAdmin] = useState(false);
 
 	const [orgId, setOrgId] = useState("");
-	const [roleId, setRoleId] = useState("");
 
 	const [orgs, setOrgs] = useState<OrgOption[]>([]);
 	const [orgsLoading, setOrgsLoading] = useState(false);
 	const [orgsError, setOrgsError] = useState("");
-
-	const [roles, setRoles] = useState<RoleOption[]>([]);
-	const [rolesLoading, setRolesLoading] = useState(false);
-	const [rolesError, setRolesError] = useState("");
 
 	const [sending, setSending] = useState(false);
 
@@ -134,72 +110,17 @@ export default function AdminAddUsersPage() {
 		}
 	};
 
-	const fetchRoles = async () => {
-		setRolesLoading(true);
-		setRolesError("");
-		try {
-			const res = await http.get("admin/roles/");
-			const resp: Resp = res.data;
-			if (resp.error) {
-				setRolesError(resp.data || "Could not load roles.");
-				setRoles([]);
-				return;
-			}
-			const payload: any = resp.code ?? {};
-			const list: any[] = Array.isArray(payload)
-				? payload
-				: Array.isArray(payload.results)
-				? payload.results
-				: Array.isArray(payload.roles)
-				? payload.roles
-				: [];
-			setRoles(
-				list.map((r) => ({
-					id: r.id,
-					role_key: r.role_key ?? r.key ?? "",
-					role_name: r.role_name ?? r.name ?? "—",
-					scope: (r.scope ?? "organisation") as "system" | "organisation",
-					description: r.description,
-					is_active: r.is_active,
-				}))
-			);
-		} catch (err: any) {
-			setRolesError(err?.response?.data?.message || "Could not load roles.");
-			setRoles([]);
-		} finally {
-			setRolesLoading(false);
-		}
-	};
-
 	useEffect(() => {
-		void fetchRoles();
 		void fetchOrgs();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
-	const scopedRoles = useMemo(() => {
-		return roles.filter((r) => {
-			if (!isActive(r)) return false;
-			if (accountType === "system") {
-				return r.scope === "system";
-			}
-			if (r.scope !== "organisation") return false;
-			if (INTERNAL_ROLE_KEYS.has(r.role_key)) return false;
-			return true;
-		});
-	}, [roles, accountType]);
-
-	useEffect(() => {
-		setRoleId("");
-	}, [accountType]);
-
 	const selectedOrg = orgs.find((o) => o.id === orgId) ?? null;
-	const selectedRole = roles.find((r) => r.id === roleId) ?? null;
 
 	const canContinue =
 		accountType === "organisation"
-			? fullName.trim() && email.trim() && phone.trim() && orgId && roleId
-			: fullName.trim() && email.trim() && phone.trim() && roleId;
+			? fullName.trim() && email.trim() && phone.trim() && orgId
+			: fullName.trim() && email.trim() && phone.trim();
 
 	const handleReview = (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
@@ -223,7 +144,7 @@ export default function AdminAddUsersPage() {
 				full_name: string;
 				email: string;
 				phone: string;
-				role_id: string;
+				is_system_admin?: boolean;
 				organisation_id?: string;
 				job_title?: string;
 			}
@@ -233,7 +154,7 @@ export default function AdminAddUsersPage() {
 				full_name: fullName.trim(),
 				email: email.trim().toLowerCase(),
 				phone: phone.trim(),
-				role_id: roleId,
+				is_system_admin: accountType === "system" && isSystemAdmin,
 			};
 			if (accountType === "organisation") {
 				payload.organisation_id = orgId;
@@ -270,9 +191,8 @@ export default function AdminAddUsersPage() {
 						Invite a new user
 					</h2>
 					<p className="mt-2 max-w-2xl text-sm leading-6 text-ink-soft">
-						The invited user completes their own registration and sets
-						their password. You choose the scope and the role they receive
-						once they accept.
+						The invited user completes registration and sets their password.
+						Assign their page access through one access group after the invite.
 					</p>
 				</div>
 			</div>
@@ -293,10 +213,10 @@ export default function AdminAddUsersPage() {
 									const Icon = meta.icon;
 									const active = accountType === key;
 									return (
-										<button
+										<Button unstyled
 											key={key}
 											type="button"
-											onClick={() => setAccountType(key)}
+							onClick={() => { setAccountType(key); if (key !== "system") setIsSystemAdmin(false); }}
 											className={cn(
 												"rounded-xl border p-4 text-left transition-colors",
 												active
@@ -318,7 +238,7 @@ export default function AdminAddUsersPage() {
 											<p className="mt-2 text-[11px] leading-5 text-ink-soft">
 												{meta.detail}
 											</p>
-										</button>
+										</Button>
 									);
 								})}
 							</div>
@@ -380,13 +300,13 @@ export default function AdminAddUsersPage() {
 									) : orgsError ? (
 										<div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-coral">
 											{orgsError}
-											<button
+											<Button unstyled
 												type="button"
 												onClick={() => void fetchOrgs()}
 												className="font-semibold underline"
 											>
 												Retry
-											</button>
+											</Button>
 										</div>
 									) : (
 										<select
@@ -422,54 +342,17 @@ export default function AdminAddUsersPage() {
 							</>
 						)}
 
-						<label className="block">
-							<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-								Role <span className="text-coral">*</span>
-							</span>
-							{rolesLoading ? (
-								<div className="mt-2 flex items-center gap-2 text-[12px] text-ink-soft">
-									<span className="size-3.5 animate-spin rounded-full border-2 border-orange/25 border-t-orange" />
-									Loading roles…
-								</div>
-							) : rolesError ? (
-								<div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-coral">
-									{rolesError}
-									<button
-										type="button"
-										onClick={() => void fetchRoles()}
-										className="font-semibold underline"
-									>
-										Retry
-									</button>
-								</div>
-							) : scopedRoles.length === 0 ? (
-								<p className="mt-2 text-[12px] text-ink-soft">
-									No roles available for this account type.
-								</p>
-							) : (
-								<select
-									required
-									value={roleId}
-									onChange={(e) => setRoleId(e.target.value)}
-									className="mt-1.5 h-11 w-full rounded-md border border-line bg-sand px-3 text-sm text-ink outline-none"
-								>
-									<option value="">Select a role…</option>
-									{scopedRoles.map((r) => (
-										<option key={r.id} value={r.id}>
-											{r.role_name}
-										</option>
-									))}
-								</select>
-							)}
-							{accountType === "organisation" && (
-								<p className="mt-2 text-[11px] leading-5 text-ink-soft">
-									Terminal operations roles (Gate Officer, Warehouse/Yard
-									Officer, Documentation Officer, Terminal Operations) are
-									TRÏNŪ internal and are not assignable to organisation
-									users.
-								</p>
-							)}
-						</label>
+						{accountType === "system" && (
+							<label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-paper p-4">
+								<input type="checkbox" checked={isSystemAdmin} onChange={(event) => setIsSystemAdmin(event.target.checked)} className="mt-0.5 accent-orange" />
+								<span><span className="block text-sm font-semibold text-ink">Make this user a Trinu administrator</span><span className="mt-1 block text-xs leading-5 text-ink-soft">Administrators can access every page and action and cannot be assigned to an access group.</span></span>
+							</label>
+						)}
+
+						<div className="rounded-xl border border-orange/20 bg-orange/5 p-4">
+							<p className="text-[13px] font-semibold text-ink">Access is managed with groups</p>
+							<p className="mt-1 text-[12px] leading-5 text-ink-soft">After sending the invitation, assign the user to one access group in Access Control. Non-administrator accounts stay restricted until a group is assigned.</p>
+						</div>
 
 						<div className="rounded-xl bg-sand p-4 ring-1 ring-line">
 							<div className="flex items-start gap-3">
@@ -542,10 +425,10 @@ export default function AdminAddUsersPage() {
 									/>
 								</>
 							)}
-							<ReviewField
-								label="Role"
-								value={selectedRole?.role_name ?? "—"}
-							/>
+			<ReviewField
+				label={accountType === "system" && isSystemAdmin ? "Administrator access" : "Page access"}
+				value={accountType === "system" && isSystemAdmin ? "Full Trinu administrator" : "Assign an access group after sending the invite"}
+			/>
 						</dl>
 
 						<div className="rounded-xl bg-orange/5 p-4 ring-1 ring-orange/20">
@@ -611,8 +494,8 @@ export default function AdminAddUsersPage() {
 						</div>
 						<p className="mt-3 text-[13px] leading-6 text-sand/90">
 							Only administrators can invite users. The invited user never
-							sees your password, and you never set theirs. Roles and
-							organisation scope are locked when the invite is accepted.
+							sees your password, and you never set theirs. Page access is
+							managed through one assigned access group.
 						</p>
 						<div className="mt-4 space-y-3">
 							<StatusRow
@@ -633,9 +516,9 @@ export default function AdminAddUsersPage() {
 							/>
 							<StatusRow
 								icon={ShieldCheck}
-								label="Role"
-								value={selectedRole?.role_name ?? "Not selected"}
-								tone={selectedRole ? "success" : "warning"}
+								label="Access"
+								value={accountType === "system" && isSystemAdmin ? "Administrator" : "Access group pending"}
+								tone={accountType === "system" && isSystemAdmin ? "success" : "warning"}
 							/>
 						</div>
 					</div>
@@ -662,7 +545,7 @@ export default function AdminAddUsersPage() {
 							</li>
 							<li className="flex gap-2">
 								<span className="mt-1 size-1.5 shrink-0 rounded-full bg-orange" />
-								Account becomes active with the assigned role and scope.
+								Account becomes active after verification. Assign an access group before the user enters the workspace.
 							</li>
 							<li className="flex gap-2">
 								<span className="mt-1 size-1.5 shrink-0 rounded-full bg-orange" />

@@ -45,6 +45,7 @@
                 gp.type,
                 gp.status,
                 gp.issued_by,
+                issuer.full_name AS issued_by_name,
                 gp.issued_at,
                 gp.updated_at,
 
@@ -108,6 +109,9 @@
                 d.rejected_at AS driver_rejected_at
 
             FROM gate_passes gp
+
+            LEFT JOIN users issuer
+                ON issuer.id = gp.issued_by
 
             INNER JOIN gate_vehicles v
                 ON v.id = gp.vehicle_id

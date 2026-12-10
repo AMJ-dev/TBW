@@ -40,7 +40,7 @@ export default function Forbidden() {
 
 							<p className="mt-6 max-w-lg text-base leading-7 text-ink-soft sm:text-lg">
 								You're signed in, but your account doesn't have permission to view this
-								page. Access is scoped by role, delegation, and consignment — if you
+								page. Access is controlled by your access group and consignment — if you
 								believe this is a mistake, contact your TRÏNŪ administrator.
 							</p>
 

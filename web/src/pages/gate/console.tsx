@@ -988,7 +988,7 @@ function GateConsole({ direction }: { direction: GateDirection }) {
                                 <p className="truncate text-xs font-medium text-ink">{gateEvidence.name}</p>
                                 <p className="text-[10px] text-ink-soft">{(gateEvidence.size / 1024 / 1024).toFixed(2)} MB</p>
                               </div>
-                              <button
+                              <Button unstyled
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => setGateEvidence(null)}
@@ -996,7 +996,7 @@ function GateConsole({ direction }: { direction: GateDirection }) {
                                 aria-label={`Remove ${gateEvidence.name}`}
                               >
                                 <Trash2 className="size-4" />
-                              </button>
+                              </Button>
                             </div>
                           )}
 
@@ -1170,7 +1170,7 @@ function DecisionButton({ label, detail, icon: Icon, tone, active, onClick }: { 
   const iconClasses = { success: "text-teal-deep", warning: "text-orange-deep", critical: "text-coral" };
 
   return (
-    <button type="button" onClick={onClick} className={cn("flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors", classes[tone])}>
+    <Button unstyled type="button" onClick={onClick} className={cn("flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors", classes[tone])}>
       <span className={cn("grid size-9 shrink-0 place-items-center rounded-md bg-paper ring-1 ring-line", iconClasses[tone])}>
         <Icon className="size-4" />
       </span>
@@ -1178,7 +1178,7 @@ function DecisionButton({ label, detail, icon: Icon, tone, active, onClick }: { 
         <span className="block font-mono text-xs font-semibold text-ink">{label}</span>
         <span className="mt-1 block text-xs leading-5 text-ink-soft">{detail}</span>
       </span>
-    </button>
+    </Button>
   );
 }
 

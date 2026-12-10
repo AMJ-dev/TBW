@@ -20,6 +20,10 @@
                 u.phone,
                 u.pics,
                 u.account_type,
+                u.is_organisation_admin,
+                u.is_system_admin,
+                u.access_group_id,
+                u.access_control_enabled,
                 u.account_status,
                 u.mfa_enabled,
                 u.email_verified_at,
@@ -31,19 +35,17 @@
                 o.organisation_name,
                 o.organisation_type,
                 o.verification_status AS organisation_status,
-                r.id AS role_id,
-                r.role_key,
-                r.role_name,
-                r.scope AS role_scope
+                ag.name AS access_group_name,
+                om.job_title
             FROM users u
             LEFT JOIN organisations o
                 ON o.id = u.organisation_id
             LEFT JOIN organisation_members om
                 ON om.user_id = u.id
+                AND om.organisation_id = u.organisation_id
                 AND om.membership_status != 'revoked'
-            LEFT JOIN roles r
-                ON r.id = om.role_id
-                AND r.is_active = 1
+            LEFT JOIN access_groups ag
+                ON ag.id = u.access_group_id
             ORDER BY u.created_at DESC
         ");
 
@@ -62,6 +64,12 @@
                 "phone" => $row["phone"],
                 "pics" => $row["pics"],
                 "account_type" => $row["account_type"],
+                "is_organisation_admin" => (bool) $row["is_organisation_admin"],
+                "is_system_admin" => (bool) $row["is_system_admin"],
+                "access_group_id" => $row["access_group_id"],
+                "access_group_name" => $row["access_group_name"],
+                "job_title" => $row["job_title"],
+                "access_control_enabled" => (bool) $row["access_control_enabled"],
                 "account_status" => $row["account_status"],
                 "mfa_enabled" => (bool) $row["mfa_enabled"],
                 "two_factor_enabled" => (bool) $row["mfa_enabled"],
@@ -70,13 +78,9 @@
                 "last_login_at" => $row["last_login_at"],
                 "created_at" => $row["created_at"],
                 "updated_at" => $row["updated_at"],
-                "role" => [
-                    "id" => $row["role_id"],
-                    "key" => $row["role_key"],
-                    "name" => $row["role_name"],
-                    "scope" => $row["role_scope"]
-                ],
-                "role_in_org" => $row["role_name"],
+                "access_label" => $row["account_type"] === "system"
+                    ? ((bool)$row["is_system_admin"] ? "System administrator" : ($row["access_group_name"] ?: "Terminal staff"))
+                    : ((bool)$row["is_organisation_admin"] ? "Organisation administrator" : ($row["access_group_name"] ?: "Organisation user")),
                 "organization" => [
                     "id" => $row["organisation_id"],
                     "name" => $row["organisation_name"],

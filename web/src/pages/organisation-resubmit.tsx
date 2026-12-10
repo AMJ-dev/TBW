@@ -516,14 +516,14 @@ export default function OrganisationResubmitPage() {
 																{replacement.name}
 															</span>
 														</div>
-														<button
+														<Button unstyled
 															type="button"
 															onClick={() => pickReplacement(doc.id, null)}
 															className="grid size-7 shrink-0 place-items-center rounded-md text-carmine transition-colors hover:bg-carmine/10"
 															aria-label="Remove replacement"
 														>
 															<Trash2 className="size-3.5" />
-														</button>
+														</Button>
 													</div>
 												) : (
 													<label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-dashed border-line bg-paper px-3 py-3 text-[12px] text-ink-soft transition-colors hover:border-orange/40 hover:bg-orange/5 hover:text-orange">

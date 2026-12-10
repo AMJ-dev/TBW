@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { http, type Resp } from "@/lib/httpClient";
 
 type TokenState = "verifying" | "valid" | "invalid";
 
@@ -29,17 +30,16 @@ export default function ResetPasswordPage() {
 	const [done, setDone] = useState(false);
 
 	useEffect(() => {
-		// In production this would call the backend to validate the token.
-		// For the prototype we simulate: valid if the token looks plausible.
-		const t = setTimeout(() => {
-			if (token && token.length >= 8) {
-				setTokenState("valid");
-				setEmail("ops@company.ng");
-			} else {
-				setTokenState("invalid");
-			}
-		}, 500);
-		return () => clearTimeout(t);
+		let current = true;
+		setTokenState("verifying");
+		if (!token) { setTokenState("invalid"); return; }
+		void http.get(`/auth/password/validate/?token=${encodeURIComponent(token)}`).then((response) => {
+			const payload = response.data as Resp;
+			if (payload.error) throw new Error("Reset link is invalid or expired.");
+			const data = payload.code as { email?: string } | null;
+			if (current) { setEmail(data?.email ?? "your account"); setTokenState("valid"); }
+		}).catch(() => { if (current) setTokenState("invalid"); });
+		return () => { current = false; };
 	}, [token]);
 
 	const strength = useMemo(() => {
@@ -65,10 +65,10 @@ export default function ResetPasswordPage() {
 			? "bg-orange"
 			: "bg-orange";
 
-	const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+	const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
-		if (password.length < 8) {
-			toast.error("Password must be at least 8 characters.");
+		if (password.length < 12 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+			toast.error("Use at least 12 characters with upper and lower case, a number, and a symbol.");
 			return;
 		}
 		if (password !== confirm) {
@@ -76,11 +76,18 @@ export default function ResetPasswordPage() {
 			return;
 		}
 		setSubmitting(true);
-		setTimeout(() => {
-			setSubmitting(false);
+		const form = new FormData();
+		form.set("token", token);
+		form.set("password", password);
+		try {
+			const response = await http.post("/auth/password/reset/", form);
+			const payload = response.data as Resp;
+			if (payload.error) throw new Error(typeof payload.data === "string" ? payload.data : "Could not update the password.");
 			setDone(true);
-			toast.success("Password reset simulated locally — no credentials are sent.");
-		}, 700);
+			toast.success("Your password has been updated.");
+		} catch (reason) {
+			toast.error(reason instanceof Error ? reason.message : "Could not update the password.");
+		} finally { setSubmitting(false); }
 	};
 
 	return (
@@ -115,7 +122,7 @@ export default function ResetPasswordPage() {
 
 						<ul className="mt-9 space-y-3">
 							{[
-								"At least 8 characters, ideally 12 or more",
+								"At least 12 characters with a number and symbol",
 								"Mix upper and lower case letters, numbers, and a symbol",
 								"Avoid reused passwords from other services",
 								"We screen new passwords against known breached lists",
@@ -265,7 +272,7 @@ export default function ResetPasswordPage() {
 												autoFocus
 												type={showPassword ? "text" : "password"}
 												autoComplete="new-password"
-												placeholder="At least 8 characters"
+													placeholder="At least 12 characters"
 												value={password}
 												onChange={(e) => setPassword(e.target.value)}
 												className="h-11 border-line bg-sand pl-9 pr-10 text-ink"
@@ -299,7 +306,7 @@ export default function ResetPasswordPage() {
 												</span>
 											</div>
 											<ul className="mt-3 grid grid-cols-2 gap-1.5 text-[11px] text-ink-soft">
-												<Rule ok={password.length >= 8}>At least 8 characters</Rule>
+												<Rule ok={password.length >= 12}>At least 12 characters</Rule>
 												<Rule ok={/[A-Z]/.test(password)}>Upper case letter</Rule>
 												<Rule ok={/[a-z]/.test(password)}>Lower case letter</Rule>
 												<Rule ok={/\d/.test(password)}>A number</Rule>

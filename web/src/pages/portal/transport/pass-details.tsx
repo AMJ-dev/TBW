@@ -137,6 +137,7 @@ type GatePass = {
   appointment?: AppointmentDetail | null;
   type: string;
   issued_by?: string | null;
+  issued_by_name?: string | null;
   issued_at: string | null;
   status: string;
   updated_at?: string | null;
@@ -309,6 +310,9 @@ export default function GatePassDetailsPage() {
   const vehicle = pass?.vehicle;
   const driver = pass?.driver;
   const appointment = pass?.appointment;
+  const verificationUrl = pass?.pass_code
+    ? `${window.location.origin}/verify?code=${encodeURIComponent(pass.pass_code)}`
+    : "";
 
   return (
     <AppShell title="Gate Pass Details" eyebrow="Gate Control · Pass Record">
@@ -515,24 +519,25 @@ export default function GatePassDetailsPage() {
                     value={formatDate(pass.issued_at)}
                   />
                   <DetailField label="Pass ID" value={pass.id} />
-                  <DetailField label="Issued By" value={pass.issued_by} />
+                  <DetailField label="Issued By" value={pass.issued_by_name || pass.issued_by} />
                 </section>
               </div>
 
               <aside className="flex flex-col items-center border-t border-line bg-sand/30 p-8 lg:border-l lg:border-t-0">
                 <div className="rounded-xl border-4 border-ink bg-white p-4">
                   <QRCodeSVG
-                    value={pass.pass_code || pass.id}
+                    value={verificationUrl || pass.pass_code || pass.id}
                     size={128}
                     level="H"
                     includeMargin={false}
+                    title="Scan to verify this TRÏNŪ gate pass"
                   />
                 </div>
 
                 <p className="mt-4 text-center font-mono text-[10px] uppercase tracking-[0.1em] text-ink-soft">
-                  Scan at Gate Lane
+                  Scan to verify pass
                   <br />
-                  ANPR & QR Compatible
+                  Opens terminal verification
                 </p>
 
                 <div className="mt-6 w-full rounded-lg bg-orange/10 p-3 text-center ring-1 ring-orange/20">

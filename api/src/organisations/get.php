@@ -19,19 +19,10 @@
                     owner.email AS contact_email,
                     owner.phone AS contact_phone
                 FROM organisations o
-                LEFT JOIN organisation_members om
-                    ON om.organisation_id = o.id
-                    AND om.membership_status != 'revoked'
-                    AND om.role_id = (
-                        SELECT id
-                        FROM roles
-                        WHERE role_key = 'organisation_owner'
-                        AND scope = 'organisation'
-                        AND is_active = 1
-                        LIMIT 1
-                    )
                 LEFT JOIN users owner
-                    ON owner.id = om.user_id
+                    ON owner.organisation_id = o.id
+                    AND owner.account_type = 'organisation'
+                    AND owner.is_organisation_admin = 1
                 ORDER BY o.created_at DESC
             ");
 
@@ -204,25 +195,12 @@
                 if (!$userCheck->fetch(PDO::FETCH_ASSOC)) {
                     $user_id = generateId();
 
-                    $roleStmt = $conn->prepare("
-                        SELECT id
-                        FROM roles
-                        WHERE role_key = 'organisation_owner'
-                        AND scope = 'organisation'
-                        AND is_active = 1
-                        LIMIT 1
-                    ");
-
-                    $roleStmt->execute();
-
-                    $role = $roleStmt->fetch(PDO::FETCH_ASSOC);
-
-                    if ($role) {
                         $userStmt = $conn->prepare("
                             INSERT INTO users (
                                 id,
                                 organisation_id,
                                 account_type,
+                                is_organisation_admin,
                                 full_name,
                                 email,
                                 phone,
@@ -232,6 +210,7 @@
                                 :id,
                                 :organisation_id,
                                 'organisation',
+                                1,
                                 :full_name,
                                 :email,
                                 :phone,
@@ -254,14 +233,12 @@
                                 id,
                                 organisation_id,
                                 user_id,
-                                role_id,
                                 job_title,
                                 membership_status
                             ) VALUES (
                                 :id,
                                 :organisation_id,
                                 :user_id,
-                                :role_id,
                                 'Organisation Owner',
                                 'pending'
                             )
@@ -270,10 +247,8 @@
                         $memberStmt->execute([
                             ":id" => generateId(),
                             ":organisation_id" => $organisation_id,
-                            ":user_id" => $user_id,
-                            ":role_id" => $role["id"]
+                            ":user_id" => $user_id
                         ]);
-                    }
                 }
             }
 

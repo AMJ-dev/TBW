@@ -1038,14 +1038,14 @@ function DocumentCard({
 							{(picked.size / 1024).toFixed(0)} KB
 						</span>
 					</div>
-					<button
+					<Button unstyled
 						type="button"
 						onClick={() => onPick(null)}
 						aria-label="Remove file"
 						className="grid size-7 shrink-0 place-items-center rounded-md text-carmine transition-colors hover:bg-carmine/10"
 					>
 						<Trash2 className="size-3.5" />
-					</button>
+					</Button>
 				</div>
 			) : existing ? (
 				<div className="mt-3 flex items-center justify-between gap-3 rounded-md bg-paper px-3 py-2 ring-1 ring-line">
@@ -1079,7 +1079,7 @@ function DocumentCard({
 								className="hidden"
 							/>
 						</label>
-						<button
+						<Button unstyled
 							type="button"
 							onClick={onRemove}
 							disabled={removing}
@@ -1091,7 +1091,7 @@ function DocumentCard({
 							) : (
 								<Trash2 className="size-3.5" />
 							)}
-						</button>
+						</Button>
 					</div>
 				</div>
 			) : (
@@ -1146,14 +1146,14 @@ function LicenceCard({
 						Add the licence type, reference number, and document.
 					</p>
 				</div>
-				<button
+				<Button unstyled
 					type="button"
 					onClick={() => onRemove(licence.id)}
 					aria-label="Remove licence"
 					className="grid size-7 shrink-0 place-items-center rounded-md text-carmine transition-colors hover:bg-carmine/10"
 				>
 					<Trash2 className="size-3.5" />
-				</button>
+				</Button>
 			</div>
 
 			<div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -1205,14 +1205,14 @@ function LicenceCard({
 							{(licence.file.size / 1024).toFixed(0)} KB
 						</span>
 					</div>
-					<button
+					<Button unstyled
 						type="button"
 						onClick={() => onPickFile(licence.id, null)}
 						aria-label="Remove file"
 						className="grid size-7 shrink-0 place-items-center rounded-md text-carmine transition-colors hover:bg-carmine/10"
 					>
 						<Trash2 className="size-3.5" />
-					</button>
+					</Button>
 				</div>
 			) : (
 				<label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-md border border-dashed border-line bg-paper px-3 py-3 text-[12px] text-ink-soft transition-colors hover:border-orange/40 hover:bg-orange/5 hover:text-orange">
@@ -1267,7 +1267,7 @@ function ExistingLicenceCard({
 						</p>
 					)}
 				</div>
-				<button
+				<Button unstyled
 					type="button"
 					onClick={onRemove}
 					disabled={removing}
@@ -1279,7 +1279,7 @@ function ExistingLicenceCard({
 					) : (
 						<Trash2 className="size-3.5" />
 					)}
-				</button>
+				</Button>
 			</div>
 
 			<div className="mt-3 flex items-center justify-between gap-3 rounded-md bg-paper px-3 py-2 ring-1 ring-line">

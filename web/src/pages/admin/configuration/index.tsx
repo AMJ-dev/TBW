@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { Link } from "@/components/router-link";
 import {
 	AlertTriangle,
@@ -24,6 +24,8 @@ import {
 import { AppShell, StatusBadge, Metric } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
 import { http, type Resp } from "@/lib/httpClient";
+import UserContext from "@/lib/userContext";
+import { accessPageForPath } from "@/lib/accessCatalog";
 
 type Tone = "info" | "success" | "warning" | "critical";
 type GroupKey = "identity" | "commercial" | "platform" | "governance";
@@ -122,6 +124,7 @@ const fallbackGroups: Record<GroupKey, ApiGroup> = {
 };
 
 export default function ConfigurationRoute() {
+	const { my_details, hasPermission } = useContext(UserContext);
 	const [data, setData] = useState<ConfigHubPayload | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState("");
@@ -165,8 +168,14 @@ export default function ConfigurationRoute() {
 
 	const visibleSections = useMemo(() => {
 		if (!data) return [];
-		return data.sections.filter((s) => s.enabled);
-	}, [data]);
+		const administrator = Boolean(my_details?.is_system_admin || my_details?.is_organisation_admin);
+		return data.sections.filter((s) => {
+			if (!s.enabled) return false;
+			if (!my_details?.access_control_enabled || administrator) return true;
+			const pageKey = accessPageForPath(s.href, my_details.access_pages);
+			return Boolean(pageKey && hasPermission(`acl:${pageKey}:view`));
+		});
+	}, [data, hasPermission, my_details]);
 
 	const featured = useMemo(
 		() => visibleSections.filter((s) => s.featured),

@@ -57,15 +57,13 @@ type IntegrationConfig = {
     credentials: Record<string, string>;
 };
 
-type BankAccountCountry = "NG" | "US";
-
 type BankAccount = {
     id: string;
-    country: BankAccountCountry;
+    country: "NG";
     bank_name: string;
     account_name: string;
     account_number: string;
-    currency: "NGN" | "USD";
+    currency: "NGN";
     bank_code: string;
     routing_number: string;
     swift_code: string;
@@ -129,7 +127,7 @@ function Toggle({
     label: string;
 }) {
     return (
-        <button
+        <Button unstyled
             type="button"
             role="switch"
             aria-checked={checked}
@@ -146,7 +144,7 @@ function Toggle({
                     checked ? "translate-x-5" : "translate-x-0.5"
                 )}
             />
-        </button>
+        </Button>
     );
 }
 
@@ -200,13 +198,17 @@ export default function AdminIntegrationsConfigurationPage() {
             setConfig(loaded);
             setBankAccounts(
                 Array.isArray(payload.bank_accounts)
-                    ? payload.bank_accounts.map((account: any) => ({
+                    ? payload.bank_accounts.filter((account: any) => {
+                          const country = String(account.country ?? account.countryCode ?? "NG").toUpperCase();
+                          const currency = String(account.currency ?? "NGN").toUpperCase();
+                          return ["NG", "NIGERIA"].includes(country) && ["", "NGN"].includes(currency);
+                      }).map((account: any) => ({
                           id: String(account.id ?? crypto.randomUUID()),
-                          country: account.country === "US" ? "US" : "NG",
+                          country: "NG" as const,
                           bank_name: String(account.bank_name ?? account.bankName ?? ""),
                           account_name: String(account.account_name ?? account.accountName ?? ""),
                           account_number: String(account.account_number ?? account.accountNumber ?? ""),
-                          currency: account.currency === "USD" ? "USD" : "NGN",
+                          currency: "NGN" as const,
                           bank_code: String(account.bank_code ?? account.bankCode ?? ""),
                           routing_number: String(account.routing_number ?? account.routingNumber ?? ""),
                           swift_code: String(account.swift_code ?? account.swiftCode ?? ""),
@@ -238,23 +240,23 @@ export default function AdminIntegrationsConfigurationPage() {
 
     const markDirty = () => setDirty(true);
 
-    const addBankAccount = (country: BankAccountCountry) => {
+    const addBankAccount = () => {
         setBankAccounts((current) => [
             ...current,
             {
                 id: crypto.randomUUID(),
-                country,
+                country: "NG",
                 bank_name: "",
                 account_name: "",
                 account_number: "",
-                currency: country === "NG" ? "NGN" : "USD",
+                currency: "NGN",
                 bank_code: "",
                 routing_number: "",
                 swift_code: "",
                 branch_name: "",
                 branch_address: "",
                 bank_address: "",
-                account_type: country === "US" ? "checking" : "",
+                account_type: "",
                 intermediary_bank: "",
                 intermediary_swift_code: "",
                 intermediary_bank_address: "",
@@ -708,7 +710,7 @@ export default function AdminIntegrationsConfigurationPage() {
                                             <Icon className="size-5" />
                                         </div>
 
-                                        <button
+                                        <Button unstyled
                                             type="button"
                                             onClick={() =>
                                                 toggleExpanded(integration.id)
@@ -742,7 +744,7 @@ export default function AdminIntegrationsConfigurationPage() {
                                             <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-ink-soft">
                                                 {integration.category}
                                             </p>
-                                        </button>
+                                        </Button>
 
                                         <div className="flex items-center gap-3">
                                             <Toggle
@@ -756,7 +758,7 @@ export default function AdminIntegrationsConfigurationPage() {
                                                 label={`Enable ${integration.name}`}
                                             />
 
-                                            <button
+                                            <Button unstyled
                                                 type="button"
                                                 onClick={() =>
                                                     toggleExpanded(integration.id)
@@ -774,12 +776,23 @@ export default function AdminIntegrationsConfigurationPage() {
                                                         isExpanded && "rotate-180"
                                                     )}
                                                 />
-                                            </button>
+                                            </Button>
                                         </div>
                                     </div>
 
                                     {isExpanded && (
                                         <div className="space-y-5 border-t border-line bg-sand/40 p-4 sm:p-5">
+                                            {integration.name.toLowerCase() === "payment gateway" && (
+                                                <div className="rounded-lg border border-line bg-paper p-4">
+                                                    <p className="text-xs font-semibold text-ink">Flutterwave webhook URL</p>
+                                                    <code className="mt-2 block break-all rounded-md bg-sand px-3 py-2 text-xs text-ink">
+                                                        {import.meta.env.VITE_API_URL}/webhook/flutterwave.php
+                                                    </code>
+                                                    <p className="mt-2 text-xs leading-5 text-ink-soft">
+                                                        Set this endpoint in Flutterwave and enter the matching webhook secret hash below. Payments are still verified against Flutterwave before they are approved.
+                                                    </p>
+                                                </div>
+                                            )}
                                             {connectionFields.length > 0 && (
                                                 <div>
                                                     <div className="mb-3 flex items-center gap-2">
@@ -867,7 +880,7 @@ export default function AdminIntegrationsConfigurationPage() {
                                                                             />
 
                                                                             {isSecret && (
-                                                                                <button
+                                                                                <Button unstyled
                                                                                     type="button"
                                                                                     onClick={() =>
                                                                                         toggleReveal(
@@ -886,7 +899,7 @@ export default function AdminIntegrationsConfigurationPage() {
                                                                                     ) : (
                                                                                         <Eye className="size-4" />
                                                                                     )}
-                                                                                </button>
+                                                                                </Button>
                                                                             )}
                                                                         </div>
                                                                     </label>
@@ -903,15 +916,12 @@ export default function AdminIntegrationsConfigurationPage() {
                                                         <div>
                                                             <h4 className="font-display text-base font-bold text-ink">Settlement bank accounts</h4>
                                                             <p className="mt-1 max-w-2xl text-xs leading-5 text-ink-soft">
-                                                                Add Nigerian and United States accounts used for bank reconciliation and settlement matching.
+                                                                Add Nigerian Naira collection accounts. Each account is labeled clearly for customers making transfers.
                                                             </p>
                                                         </div>
                                                         <div className="flex flex-wrap gap-2">
-                                                            <Button type="button" onClick={() => addBankAccount("NG")} className="bg-orange text-white hover:bg-orange-deep">
+                                                            <Button type="button" onClick={addBankAccount} className="bg-orange text-white hover:bg-orange-deep">
                                                                 <Plus className="mr-2 size-4" /> Add Nigeria account
-                                                            </Button>
-                                                            <Button type="button" onClick={() => addBankAccount("US")} variant="outline" className="border-line text-ink">
-                                                                <Plus className="mr-2 size-4" /> Add US account
                                                             </Button>
                                                         </div>
                                                     </div>
@@ -919,39 +929,29 @@ export default function AdminIntegrationsConfigurationPage() {
                                                         <div className="rounded-2xl border border-dashed border-line bg-paper p-8 text-center">
                                                             <Landmark className="mx-auto size-8 text-ink-soft" />
                                                             <p className="mt-3 text-sm font-semibold text-ink">No bank accounts added</p>
-                                                            <p className="mt-1 text-xs text-ink-soft">Add accounts to store the local and international settlement details used during reconciliation.</p>
+                                                            <p className="mt-1 text-xs text-ink-soft">Add a Nigerian bank account to show the correct transfer instructions to organisations.</p>
                                                         </div>
                                                     ) : (
                                                         <div className="space-y-3">
                                                             {bankAccounts.map((account, index) => {
-                                                                const fields = account.country === "NG"
-                                                                    ? [
-                                                                        { key: "bank_name", label: "Bank name", placeholder: "e.g. Access Bank" },
-                                                                        { key: "account_name", label: "Account name", placeholder: "Name registered with the bank" },
-                                                                        { key: "account_number", label: "Account number", placeholder: "10-digit NUBAN" },
-                                                                        { key: "bank_code", label: "Bank code", placeholder: "CBN/NIP bank code" },
-                                                                        { key: "swift_code", label: "SWIFT / BIC code", placeholder: "Bank SWIFT code" },
-                                                                        { key: "branch_name", label: "Branch name", placeholder: "Branch name" },
-                                                                        { key: "branch_address", label: "Branch address", placeholder: "Branch address" },
-                                                                    ]
-                                                                    : [
-                                                                        { key: "bank_name", label: "Bank name", placeholder: "e.g. JPMorgan Chase Bank" },
-                                                                        { key: "account_name", label: "Account holder name", placeholder: "Name registered with the bank" },
-                                                                        { key: "account_number", label: "Account number", placeholder: "Bank account number" },
-                                                                        { key: "routing_number", label: "ABA routing number", placeholder: "9-digit routing number" },
-                                                                        { key: "swift_code", label: "SWIFT / BIC code", placeholder: "SWIFT / BIC code" },
-                                                                        { key: "bank_address", label: "Bank address", placeholder: "Bank street, city, state, ZIP" },
-                                                                        { key: "intermediary_bank", label: "Intermediary bank (optional)", placeholder: "Intermediary bank name" },
-                                                                        { key: "intermediary_swift_code", label: "Intermediary SWIFT code (optional)", placeholder: "Intermediary bank BIC" },
-                                                                    ];
+                                                                const fields = [
+                                                                    { key: "bank_name", label: "Bank name", placeholder: "e.g. Access Bank" },
+                                                                    { key: "account_name", label: "Account name", placeholder: "Name registered with the bank" },
+                                                                    { key: "account_number", label: "Account number", placeholder: "10-digit NUBAN" },
+                                                                    { key: "bank_code", label: "Bank code", placeholder: "CBN/NIP bank code" },
+                                                                    { key: "swift_code", label: "SWIFT / BIC code", placeholder: "Bank SWIFT code" },
+                                                                    { key: "branch_name", label: "Branch name", placeholder: "Branch name" },
+                                                                    { key: "branch_address", label: "Branch address", placeholder: "Branch address" },
+                                                                    { key: "bank_address", label: "Bank address", placeholder: "Bank address" },
+                                                                ];
                                                                 return (
                                                                     <article key={account.id} className="overflow-hidden rounded-2xl bg-paper ring-1 ring-line">
                                                                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
                                                                             <div className="flex items-center gap-3">
                                                                                 <div className="grid size-10 place-items-center rounded-xl bg-orange/10 text-orange-deep"><Landmark className="size-5" /></div>
                                                                                 <div>
-                                                                                    <p className="text-sm font-semibold text-ink">{account.country === "NG" ? "Nigeria bank account" : "United States bank account"} {index + 1}</p>
-                                                                                    <p className="mt-0.5 text-xs text-ink-soft">{account.bank_name || "Bank name not provided"} · {account.currency}</p>
+                                                                                    <p className="text-sm font-semibold text-ink">Nigeria bank account {index + 1}</p>
+                                                                                    <p className="mt-0.5 text-xs text-ink-soft">{account.bank_name || "Bank name not provided"} · Nigerian Naira (NGN)</p>
                                                                                 </div>
                                                                             </div>
                                                                             <Button type="button" variant="outline" onClick={() => removeBankAccount(account.id)} className="border-line text-ink-soft hover:text-coral"><Trash2 className="mr-2 size-4" /> Remove</Button>
@@ -963,22 +963,10 @@ export default function AdminIntegrationsConfigurationPage() {
                                                                                     <Input value={account[field.key as keyof BankAccount] as string} onChange={(event) => updateBankAccount(account.id, { [field.key]: event.target.value })} placeholder={field.placeholder} autoComplete="off" className="mt-1.5 h-10 border-line bg-paper text-sm text-ink" />
                                                                                 </label>
                                                                             ))}
-                                                                            <label className="block">
-                                                                                <span className="text-xs font-medium text-ink">Currency</span>
-                                                                                <select value={account.currency} onChange={(event) => updateBankAccount(account.id, { currency: event.target.value as "NGN" | "USD" })} className="mt-1.5 h-10 w-full rounded-md border border-line bg-paper px-3 text-sm text-ink outline-none focus:ring-2 focus:ring-orange">
-                                                                                    <option value="NGN">NGN - Nigerian Naira</option>
-                                                                                    <option value="USD">USD - US Dollar</option>
-                                                                                </select>
-                                                                            </label>
-                                                                            {account.country === "US" && (
-                                                                                <label className="block">
-                                                                                    <span className="text-xs font-medium text-ink">Account type</span>
-                                                                                    <select value={account.account_type} onChange={(event) => updateBankAccount(account.id, { account_type: event.target.value })} className="mt-1.5 h-10 w-full rounded-md border border-line bg-paper px-3 text-sm text-ink outline-none focus:ring-2 focus:ring-orange">
-                                                                                        <option value="checking">Checking</option>
-                                                                                        <option value="savings">Savings</option>
-                                                                                    </select>
-                                                                                </label>
-                                                                            )}
+                                                                            <div className="block">
+                                                                                <span className="text-xs font-medium text-ink">Settlement currency</span>
+                                                                                <p className="mt-1.5 flex h-10 items-center rounded-md border border-line bg-sand px-3 text-sm text-ink">NGN · Nigerian Naira</p>
+                                                                            </div>
                                                                         </div>
                                                                     </article>
                                                                 );

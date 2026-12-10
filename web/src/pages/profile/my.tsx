@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useContext, useEffect, useState } from "react";
 import { Link } from "@/components/router-link";
 import {
@@ -5,7 +6,6 @@ import {
 	ArrowRight,
 	Building2,
 	Calendar,
-	Check,
 	Clock3,
 	Fingerprint,
 	KeyRound,
@@ -29,6 +29,10 @@ type ProfileData = {
 	phone?: string;
 	pics?: string;
 	account_type?: string;
+	account_label?: string;
+	access_group_name?: string | null;
+	is_organisation_admin?: boolean;
+	is_system_admin?: boolean;
 	role_in_org?: string;
 	organisation_name?: string;
 	organisation_type?: string;
@@ -39,7 +43,7 @@ type ProfileData = {
 };
 
 export default function MyProfilePage() {
-	const { my_details, role, privileges, permissions } = useContext(UserContext);
+	const { my_details, permissions } = useContext(UserContext);
 	const [profile, setProfile] = useState<ProfileData | null>(my_details ?? null);
 	const [loading, setLoading] = useState(!my_details);
 	const [error, setError] = useState("");
@@ -111,12 +115,12 @@ export default function MyProfilePage() {
 						</div>
 					</div>
 					<div className="mt-5 flex flex-wrap gap-2">
-						<button
+						<Button unstyled
 							onClick={() => window.location.reload()}
 							className="inline-flex items-center gap-2 rounded-md bg-orange px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-orange-deep"
 						>
 							Try again
-						</button>
+						</Button>
 						<Link
 							to="/session-management"
 							className="inline-flex items-center gap-2 rounded-md border border-line bg-paper px-4 py-2 text-[12px] font-semibold text-ink transition-colors hover:bg-sand"
@@ -139,7 +143,7 @@ export default function MyProfilePage() {
 									/>
 									<div className="min-w-0 flex-1">
 										<p className="font-mono text-[10px] uppercase tracking-[0.18em] text-orange">
-											{role?.name ?? "Signed in"}
+											{data.account_label ?? (data.is_system_admin ? "Trinu Administrator" : data.is_organisation_admin ? "Organisation Administrator" : data.access_group_name ?? "Account")}
 										</p>
 										<h2 className="mt-1 truncate font-display text-2xl font-bold text-ink">
 											{data.full_name ?? "Unknown user"}
@@ -182,7 +186,7 @@ export default function MyProfilePage() {
 									/>
 									<Field
 										icon={Building2}
-										label="Role in organisation"
+										label="Job title"
 										value={data.role_in_org ?? "Not provided"}
 									/>
 									<Field
@@ -221,30 +225,25 @@ export default function MyProfilePage() {
 							<div className="flex items-center gap-2">
 								<KeyRound className="size-4 text-orange" />
 								<p className="font-mono text-[10px] uppercase tracking-[0.16em] text-orange">
-									Role & access
+									Access control
 								</p>
 							</div>
 							<h3 className="mt-3 font-display text-xl font-bold text-ink">
 								What you can do
 							</h3>
 							<p className="mt-2 max-w-2xl text-[13px] leading-6 text-ink-soft">
-								Your access is scoped to your role. Some actions are visible but disabled
-								if your delegation doesn't permit them.
+								Your access is managed through page permissions assigned to your access group.
+								Administrators can access all pages and actions.
 							</p>
 
 							<div className="mt-5 grid gap-3 sm:grid-cols-2">
 								<div className="rounded-xl bg-sand p-4 ring-1 ring-line">
 									<p className="font-mono text-[10px] uppercase tracking-[0.14em] text-orange">
-										Primary role
+										Access group
 									</p>
 									<p className="mt-1 text-sm font-semibold text-ink">
-										{role?.name ?? "—"}
+										{data.is_system_admin ? "Trinu Administrator" : data.is_organisation_admin ? "Organisation Administrator" : data.access_group_name ?? "No access group assigned"}
 									</p>
-									{role?.key && (
-										<p className="mt-1 font-mono text-[11px] text-ink-soft">
-											{role.key}
-										</p>
-									)}
 								</div>
 								<div className="rounded-xl bg-sand p-4 ring-1 ring-line">
 									<p className="font-mono text-[10px] uppercase tracking-[0.14em] text-orange">
@@ -261,46 +260,14 @@ export default function MyProfilePage() {
 								</div>
 							</div>
 
-							{privileges && privileges.length > 0 && (
-								<div className="mt-5">
-									<p className="font-mono text-[10px] uppercase tracking-[0.14em] text-orange">
-										Privileges
-									</p>
-									<div className="mt-2 flex flex-wrap gap-1.5">
-										{privileges.map((p) => {
-											const label =
-												typeof p === "string"
-													? p
-													: (p as any)?.name ?? String(p);
-											const key =
-												typeof p === "string"
-													? p
-													: (p as any)?.code ?? label;
-											return (
-												<span
-													key={key}
-													className="inline-flex items-center gap-1.5 rounded-full bg-sand px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-soft ring-1 ring-line"
-												>
-													<Check className="size-3 text-orange" />
-													{label}
-												</span>
-											);
-										})}
-									</div>
-								</div>
-							)}
-
 							{permissions && permissions.length > 0 && (
 								<div className="mt-5">
 									<p className="font-mono text-[10px] uppercase tracking-[0.14em] text-orange">
-										Permissions
+										Granted page actions
 									</p>
 									<div className="mt-2 flex flex-wrap gap-1.5">
 										{permissions.map((p) => {
-											const label =
-												typeof p === "string"
-													? p
-													: (p as any)?.code ?? String(p);
+											const label = p.replace(/^acl:/, "").replace(":", " · ").replaceAll(".", " ");
 											return (
 												<span
 													key={label}

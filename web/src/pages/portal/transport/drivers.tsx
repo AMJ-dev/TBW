@@ -232,6 +232,21 @@ export default function GateDriversPage() {
 		});
 	}, [drivers, query, statusFilter]);
 
+	const exportDrivers = () => {
+		if (!filtered.length) return;
+		const columns = ["Driver", "Phone", "Licence number", "Licence class", "Licence expiry", "Transporter", "Status", "Vehicles", "Last visit"];
+		const rows = filtered.map((driver) => [driver.name, driver.phone, driver.licenceNumber, driver.licenceClass, driver.licenceExpiry, driver.transporter, driver.status, driver.vehicles.map((vehicle) => vehicle.plate).join("; "), driver.lastVisit]);
+		const csv = [columns, ...rows].map((row) => row.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+		const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+		const anchor = document.createElement("a");
+		anchor.href = url;
+		anchor.download = `trinu-drivers-${new Date().toLocaleDateString("en-CA")}.csv`;
+		document.body.appendChild(anchor);
+		anchor.click();
+		anchor.remove();
+		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+	};
+
 	const stats = useMemo(() => {
 		const total = drivers.length;
 		const approved = drivers.filter((d) => d.status === "Approved").length;
@@ -374,9 +389,8 @@ export default function GateDriversPage() {
 								<Button
 									variant="outline"
 									className="border-line bg-paper text-ink hover:bg-sand"
-									onClick={() =>
-										toast.success("Driver registry exported locally.")
-									}
+									onClick={exportDrivers}
+									disabled={loading || !filtered.length}
 								>
 									<Download className="mr-1.5 size-4" /> Export drivers
 								</Button>
@@ -435,7 +449,7 @@ export default function GateDriversPage() {
 								<div className="flex flex-wrap items-center gap-2">
 									<Filter className="size-4 text-ink-soft" />
 									{statusFilters.map((s) => (
-										<button
+										<Button unstyled
 											key={s}
 											type="button"
 											onClick={() => setStatusFilter(s)}
@@ -447,7 +461,7 @@ export default function GateDriversPage() {
 											)}
 										>
 											{s === "all" ? "All" : s}
-										</button>
+										</Button>
 									))}
 								</div>
 							</div>

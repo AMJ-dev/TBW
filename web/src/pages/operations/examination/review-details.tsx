@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "@/components/router-link";
 import { useParams } from "react-router-dom";
@@ -677,7 +678,7 @@ export default function ExaminationReviewDetailsPage() {
 											</p>
 										</div>
 
-										<button
+										<Button unstyled
 											type="button"
 											disabled={submitting}
 											onClick={() => handleDecision("APPROVED")}
@@ -696,9 +697,9 @@ export default function ExaminationReviewDetailsPage() {
 													Accept the submitted examination report.
 												</p>
 											</div>
-										</button>
+										</Button>
 
-										<button
+										<Button unstyled
 											type="button"
 											disabled={submitting}
 											onClick={() => handleDecision("CHANGES_REQUESTED")}
@@ -717,9 +718,9 @@ export default function ExaminationReviewDetailsPage() {
 													Return the report to the officer for clarification or corrections.
 												</p>
 											</div>
-										</button>
+										</Button>
 
-										<button
+										<Button unstyled
 											type="button"
 											disabled={submitting}
 											onClick={() => handleDecision("REJECTED")}
@@ -738,7 +739,7 @@ export default function ExaminationReviewDetailsPage() {
 													Reject the submitted examination report.
 												</p>
 											</div>
-										</button>
+										</Button>
 
 										<div>
 											<label className="mb-2 block text-xs font-semibold text-ink">
@@ -755,7 +756,7 @@ export default function ExaminationReviewDetailsPage() {
 											/>
 										</div>
 
-										<button
+										<Button unstyled
 											type="button"
 											disabled={!decision || !remarks.trim() || submitting}
 											onClick={() => void handleSubmit()}
@@ -763,7 +764,7 @@ export default function ExaminationReviewDetailsPage() {
 										>
 											{submitting ? "Submitting..." : "Submit review"}
 											{!submitting && <ArrowRight size={16} />}
-										</button>
+										</Button>
 									</>
 								) : currentReviewState ? (
 									<div className={`rounded-lg border border-line p-4 ${currentReviewState.background}`}>

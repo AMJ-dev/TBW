@@ -530,7 +530,7 @@ export default function PortalShipmentsPage() {
 						{statuses.length > 0 && (
 							<div className="flex flex-wrap gap-2">
 								{["All", ...statuses].map((status) => (
-									<button
+									<Button unstyled
 										key={status}
 										type="button"
 										onClick={() => setStatusFilter(status)}
@@ -542,7 +542,7 @@ export default function PortalShipmentsPage() {
 										)}
 									>
 										{statusLabel(status)}
-									</button>
+									</Button>
 								))}
 							</div>
 						)}
@@ -663,7 +663,7 @@ export default function PortalShipmentsPage() {
 													className="group transition-colors hover:bg-sand/50"
 												>
 													<td className="px-5 py-4">
-														<button
+														<Button unstyled
 															type="button"
 															onClick={() =>
 																navigate(`/portal/shipments/${item.id}`)
@@ -683,7 +683,7 @@ export default function PortalShipmentsPage() {
 																	{formatDate(createdAt)}
 																</span>
 															</div>
-														</button>
+														</Button>
 													</td>
 
 													<td className="px-5 py-4">

@@ -838,7 +838,7 @@ export default function OperationsManifestDetailsPage() {
 								</legend>
 								<div className="grid gap-2 sm:grid-cols-2">
 									{(["Organisation", "Operations"] as const).map((party) => (
-										<button
+										<Button unstyled
 											key={party}
 											type="button"
 											onClick={() =>
@@ -855,7 +855,7 @@ export default function OperationsManifestDetailsPage() {
 											aria-pressed={responsibleParty === party}
 										>
 											{party}
-										</button>
+										</Button>
 									))}
 								</div>
 								{responsibleParty && (

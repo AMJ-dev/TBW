@@ -48,6 +48,13 @@
     function generate_ref($type="SHP"){
         return "TRN-".$type."-".date("Y")."-".strtoupper(bin2hex(random_bytes(6)));
     }
+    function format_currency($amount, $currency_sign = "USD") {
+        $symbols = ["USD" => "$", "NGN" => "₦"];
+        $symbol = $symbols[strtoupper($currency_sign)] ?? $currency_sign;
+        $formatted = number_format((float) $amount, 2, ".", ",");
+        $formatted = rtrim(rtrim($formatted, "0"), ".");
+        return $symbol . $formatted;
+    }
     function clean_type($name){
         $clean = preg_replace('/[^a-zA-Z0-9\s]/', '', $name);
         $words = array_filter(explode(' ', $clean));
@@ -222,6 +229,7 @@
         }
 
         try {
+            if ($redis === null) return false;
             $redis->setex('trinu:integration_settings:v1', 300, json_encode($settings, JSON_THROW_ON_ERROR));
             return true;
         } catch (Throwable $e) {
@@ -295,19 +303,6 @@
         }
         return $user;
     }
-    function send_otp($user_id, $email, $full_name){ 
-        global $conn, $date_time;
-        $otp = generate_otp();
-        
-        $message = "Your verification code is $otp. Please, don\'t disclose this to anyone.";
-        send_email($email, $full_name, strtoupper("email verification"), $message);
-
-        $save_otp=$conn->prepare("UPDATE email_otp SET otp=:otp, date_time=:date_time WHERE user_id=:user_id");
-        $save_otp->bindValue(':otp', $otp); 
-        $save_otp->bindValue(':date_time', $date_time);
-        $save_otp->bindValue(':user_id', $user_id); 
-        return $save_otp->execute();
-    }
     function hide_email($email){
         $em   = explode("@", strtolower($email));
         $name = implode('@', array_slice($em, 0, count($em) - 1));
@@ -343,3 +338,259 @@
         $stmt->bindValue(':user_email', $user_email);
         $stmt->execute();
     }
+    function verify_flutterwave($tx_ref, $transaction_id, $amount) {
+        global $conn;
+        $tx_ref = trim((string) $tx_ref);
+        $transaction_id = trim((string) $transaction_id);
+        if (!($conn instanceof PDO) || !function_exists("finance_integration_credentials")) {
+            return ["status" => false, "message" => "Flutterwave payment credentials are not configured."];
+        }
+        $integration = finance_integration_credentials("payment_gateway");
+        $private_key = trim((string) ($integration["credentials"]["private_key"] ?? ""));
+        $expectedAmount = (int) round((float) $amount * 100);
+
+        if ($tx_ref === "" || !preg_match('/^[0-9]{1,30}$/', $transaction_id) || $expectedAmount <= 0 || $private_key === "") {
+            return ["status" => false, "message" => "Flutterwave payment details are incomplete."];
+        }
+        if (!function_exists("curl_init")) {
+            return ["status" => false, "message" => "The server does not have cURL enabled for Flutterwave payments."];
+        }
+
+        $curl = curl_init("https://api.flutterwave.com/v3/transactions/" . rawurlencode($transaction_id) . "/verify");
+        if ($curl === false) return ["status" => false, "message" => "Could not initialize Flutterwave verification."];
+        curl_setopt_array($curl, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_HTTPHEADER => [
+                "Accept: application/json",
+                "Authorization: Bearer " . $private_key
+            ]
+        ]);
+
+        $response = curl_exec($curl);
+        $httpCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($curl);
+        curl_close($curl);
+
+        if (!is_string($response) || $response === "" || $curlError !== "") {
+            return ["status" => false, "message" => "Could not reach Flutterwave to verify this payment."];
+        }
+        if ($httpCode !== 200) return ["status" => false, "message" => "Flutterwave verification returned HTTP " . $httpCode . "."];
+
+        $payload = json_decode($response, true);
+        $data = is_array($payload) ? ($payload["data"] ?? null) : null;
+        if (!is_array($data) || ($payload["status"] ?? "") !== "success") {
+            return ["status" => false, "message" => is_array($payload) ? (string) ($payload["message"] ?? "Transaction verification failed.") : "Transaction verification failed."];
+        }
+
+        $verifiedReference = (string) ($data["tx_ref"] ?? "");
+        $verifiedId = (string) ($data["id"] ?? "");
+        $verifiedStatus = strtolower((string) ($data["status"] ?? ""));
+        $verifiedCurrency = strtoupper((string) ($data["currency"] ?? ""));
+        $verifiedAmount = (int) round((float) ($data["amount"] ?? 0) * 100);
+        if (!hash_equals($tx_ref, $verifiedReference)
+            || !hash_equals($transaction_id, $verifiedId)
+            || $verifiedStatus !== "successful"
+            || $verifiedCurrency !== "NGN"
+            || $verifiedAmount !== $expectedAmount) {
+            return ["status" => false, "message" => "Flutterwave could not verify this payment against its reference, amount, currency, and status."];
+        }
+
+        return [
+            "status" => true,
+            "amount" => (float) ($data["amount"] ?? 0),
+            "email" => (string) ($data["customer"]["email"] ?? ""),
+            "reference" => $verifiedReference,
+            "transaction_id" => $verifiedId,
+            "data" => $data
+        ];
+    }
+
+function finance_reply(bool $error, string $message, $code = null, int $status = 200): void{
+    http_response_code($status);
+    echo json_encode([
+        "status" => $status,
+        "error" => $error,
+        "success" => !$error,
+        "message" => $message,
+        "data" => $error ? $message : true,
+        "code" => $code
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function finance_abort(string $message, int $status = 422): void{
+	global $conn;
+	if ($conn instanceof PDO && $conn->inTransaction()) $conn->rollBack();
+	finance_reply(true, $message, null, $status);
+}
+
+function finance_require_system_user(): void{
+	global $my_details;
+	if (($my_details->account_type ?? "") !== "system") {
+        finance_reply(true, "A terminal finance account is required for this action.", null, 403);
+    }
+}
+
+function finance_uuid(): string{
+    $bytes = random_bytes(16);
+    $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+    $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+    $hex = bin2hex($bytes);
+    return substr($hex, 0, 8) . "-" . substr($hex, 8, 4) . "-" . substr($hex, 12, 4) . "-" . substr($hex, 16, 4) . "-" . substr($hex, 20);
+}
+
+function finance_audit(PDO $conn, string $actorId, string $action, string $entityType, string $entityId, string $reference, array $old, array $new): void{
+    $stmt = $conn->prepare("INSERT INTO activity_logs (id, actor_id, category, action, entity_type, entity_id, entity_reference, description, old_values, new_values, ip_address, user_agent) VALUES (:id, :actor, 'FINANCE', :action, :entity_type, :entity_id, :reference, :description, :old_values, :new_values, :ip, :agent)");
+    $stmt->execute([
+        ":id" => finance_uuid(),
+        ":actor" => $actorId,
+        ":action" => $action,
+        ":entity_type" => $entityType,
+        ":entity_id" => $entityId,
+        ":reference" => $reference,
+        ":description" => "Finance record updated.",
+        ":old_values" => json_encode($old, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ":new_values" => json_encode($new, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ":ip" => $_SERVER["REMOTE_ADDR"] ?? null,
+        ":agent" => substr((string)($_SERVER["HTTP_USER_AGENT"] ?? ""), 0, 500)
+    ]);
+}
+
+function finance_require_system_admin(): void{
+    global $my_details;
+    if (($my_details->account_type ?? "") !== "system" || !(bool)($my_details->is_system_admin ?? false)) {
+        finance_reply(true, "System administrator access is required.", null, 403);
+    }
+}
+
+function finance_integration_credentials(string $adapterKey): array{
+    global $INTEGRATION_ENCRYPTION_KEY, $conn;
+    $adapterQuery = $conn->prepare("SELECT id, enabled FROM integration_adapters WHERE adapter_key = :adapter_key LIMIT 1");
+    $adapterQuery->execute([":adapter_key" => $adapterKey]);
+    $adapter = $adapterQuery->fetch(PDO::FETCH_ASSOC);
+    if (!$adapter) return ["enabled" => false, "credentials" => []];
+
+    $configuredKey = is_string($INTEGRATION_ENCRYPTION_KEY ?? null) ? $INTEGRATION_ENCRYPTION_KEY : "";
+    $decodedKey = base64_decode($configuredKey, true);
+    $key = $decodedKey !== false && strlen($decodedKey) === 32 ? $decodedKey : $configuredKey;
+    if (strlen($key) !== 32) throw new RuntimeException("Integration encryption key is missing or invalid.");
+
+    $query = $conn->prepare("SELECT field_key, encrypted_value FROM integration_credentials WHERE integration_id = :id");
+    $query->execute([":id" => $adapter["id"]]);
+    $credentials = [];
+    foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $blob = base64_decode((string) $row["encrypted_value"], true);
+        if ($blob === false || strlen($blob) < 29) continue;
+        $value = openssl_decrypt(substr($blob, 28), "aes-256-gcm", $key, OPENSSL_RAW_DATA, substr($blob, 0, 12), substr($blob, 12, 16));
+        if ($value !== false) $credentials[(string) $row["field_key"]] = $value;
+    }
+    return ["enabled" => (bool) $adapter["enabled"], "credentials" => $credentials];
+}
+
+function finance_bank_accounts(PDO $conn): array
+{
+    $config = finance_integration_credentials("bank_reconciliation");
+    $accounts = json_decode((string) ($config["credentials"]["bank_accounts"] ?? "[]"), true);
+    if (!is_array($accounts) || !array_is_list($accounts)) return [];
+    $normalised = [];
+    foreach ($accounts as $account) {
+        if (!is_array($account)) continue;
+        $country = strtoupper(trim((string) ($account["country"] ?? "NG")));
+        if ($country === "NIGERIA") $country = "NG";
+        $currency = strtoupper(trim((string) ($account["currency"] ?? "")));
+        if ($country !== "NG" || ($currency !== "" && $currency !== "NGN")) continue;
+        $bankName = trim((string) ($account["bank_name"] ?? $account["bankName"] ?? ""));
+        $accountName = trim((string) ($account["account_name"] ?? $account["accountName"] ?? ""));
+        $accountNumber = trim((string) ($account["account_number"] ?? $account["accountNumber"] ?? ""));
+        if ($bankName === "" || $accountName === "" || $accountNumber === "") continue;
+        $normalised[] = [
+            "id" => (string) ($account["id"] ?? finance_uuid()),
+            "country" => $country,
+            "bank_name" => $bankName,
+            "account_name" => $accountName,
+            "account_number" => $accountNumber,
+            "currency" => "NGN",
+            "bank_code" => (string) ($account["bank_code"] ?? $account["bankCode"] ?? ""),
+            "routing_number" => (string) ($account["routing_number"] ?? $account["routingNumber"] ?? ""),
+            "swift_code" => (string) ($account["swift_code"] ?? $account["swiftCode"] ?? ""),
+            "branch_name" => (string) ($account["branch_name"] ?? $account["branchName"] ?? ""),
+            "branch_address" => (string) ($account["branch_address"] ?? $account["branchAddress"] ?? ""),
+            "bank_address" => (string) ($account["bank_address"] ?? $account["bankAddress"] ?? ""),
+            "account_type" => (string) ($account["account_type"] ?? $account["accountType"] ?? ""),
+            "intermediary_bank" => (string) ($account["intermediary_bank"] ?? $account["intermediary_bank_name"] ?? $account["intermediaryBank"] ?? $account["intermediaryBankName"] ?? ""),
+            "intermediary_swift_code" => (string) ($account["intermediary_swift_code"] ?? $account["intermediarySwiftCode"] ?? ""),
+            "intermediary_bank_address" => (string) ($account["intermediary_bank_address"] ?? $account["intermediaryBankAddress"] ?? "")
+        ];
+    }
+    return $normalised;
+}
+
+function finance_expire_stale_flutterwave_payments(PDO $conn): void
+{
+    $expire = $conn->prepare("UPDATE finance_payments SET status = 'FAILED' WHERE method = 'CARD' AND status = 'PENDING' AND created_at <= DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 15 MINUTE)");
+    $expire->execute();
+}
+
+function finance_store_payment_proof(array $file): string
+{
+    if (!isset($file["error"]) || (int) $file["error"] !== UPLOAD_ERR_OK || !is_uploaded_file((string) ($file["tmp_name"] ?? ""))) {
+        throw new InvalidArgumentException("Upload a proof of payment before submitting the bank transfer.");
+    }
+    $size = (int) ($file["size"] ?? 0);
+    if ($size < 1 || $size > 10 * 1024 * 1024) throw new InvalidArgumentException("Payment proof must be no larger than 10 MB.");
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file((string) $file["tmp_name"]);
+    $extensions = ["application/pdf" => "pdf", "image/jpeg" => "jpg", "image/png" => "png", "image/webp" => "webp"];
+    if (!isset($extensions[$mime])) throw new InvalidArgumentException("Payment proof must be a PDF, JPEG, PNG, or WebP file.");
+    $folder = dirname(__DIR__, 1) . "/uploads/payment-proofs";
+    if (!is_dir($folder) && !mkdir($folder, 0750, true) && !is_dir($folder)) throw new RuntimeException("Could not create private payment proof storage.");
+    $name = bin2hex(random_bytes(24)) . "." . $extensions[$mime];
+    if (!move_uploaded_file((string) $file["tmp_name"], $folder . "/" . $name)) throw new RuntimeException("Could not store the payment proof.");
+    return "payment-proofs/" . $name;
+}
+
+function finance_apply_storage_invoice_payment(PDO $conn, string $invoiceId, float $amount, string $paymentReference, string $actorId, string $note): void
+{
+    $items = $conn->prepare("SELECT storage_charge_id FROM finance_invoice_items WHERE invoice_id = :invoice_id AND storage_charge_id IS NOT NULL ORDER BY created_at, id FOR UPDATE");
+    $items->execute([":invoice_id" => $invoiceId]);
+    $chargeIds = $items->fetchAll(PDO::FETCH_COLUMN);
+    if (!$chargeIds) return;
+
+    $remaining = round($amount, 2);
+    $chargeQuery = $conn->prepare("SELECT id, currency_code, amount_outstanding FROM storage_container_daily_charges WHERE id = :id FOR UPDATE");
+    $allocationInsert = $conn->prepare("INSERT INTO storage_charge_allocations (id, daily_charge_id, amount, currency_code, payment_reference, allocation_note, allocated_at, created_by) VALUES (:id, :daily_charge_id, :amount, :currency_code, :payment_reference, :allocation_note, CURRENT_TIMESTAMP, :created_by)");
+    $chargeUpdate = $conn->prepare("UPDATE storage_container_daily_charges SET amount_paid = amount_paid + :amount_paid, amount_outstanding = :new_outstanding, payment_status = :payment_status, paid_at = CASE WHEN :mark_paid = 1 THEN COALESCE(paid_at, CURRENT_TIMESTAMP) ELSE paid_at END WHERE id = :id");
+
+    foreach ($chargeIds as $chargeId) {
+        if ($remaining <= 0.00001) break;
+        $chargeQuery->execute([":id" => $chargeId]);
+        $charge = $chargeQuery->fetch(PDO::FETCH_ASSOC);
+        if (!$charge) continue;
+        $allocation = min($remaining, (float) $charge["amount_outstanding"]);
+        if ($allocation <= 0.00001) continue;
+        $allocationAmount = number_format($allocation, 2, ".", "");
+        $newOutstanding = max(0, round((float) $charge["amount_outstanding"] - $allocation, 2));
+        $allocationInsert->execute([
+            ":id" => finance_uuid(),
+            ":daily_charge_id" => $chargeId,
+            ":amount" => $allocationAmount,
+            ":currency_code" => (string) $charge["currency_code"],
+            ":payment_reference" => $paymentReference,
+            ":allocation_note" => mb_substr($note, 0, 500),
+            ":created_by" => $actorId
+        ]);
+        $chargeUpdate->execute([
+            ":amount_paid" => $allocationAmount,
+            ":new_outstanding" => number_format($newOutstanding, 2, ".", ""),
+            ":payment_status" => $newOutstanding <= 0.00001 ? "PAID" : "PARTIALLY_PAID",
+            ":mark_paid" => $newOutstanding <= 0.00001 ? 1 : 0,
+            ":id" => $chargeId
+        ]);
+        $remaining = round($remaining - $allocation, 2);
+    }
+    if ($remaining > 0.01) throw new RuntimeException("The overstay invoice could not be fully allocated to its storage charges.");
+}

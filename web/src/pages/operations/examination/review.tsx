@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "@/components/router-link";
 import { AppShell, Metric, StatusBadge, statusTone } from "@/components/auth-shell";
@@ -302,7 +303,7 @@ export default function ExaminationReviewPage() {
 													Check your connection and try again.
 												</p>
 
-												<button
+												<Button unstyled
 													type="button"
 													onClick={fetchExaminations}
 													disabled={loading}
@@ -310,7 +311,7 @@ export default function ExaminationReviewPage() {
 												>
 													<RefreshCw size={14} />
 													Retry
-												</button>
+												</Button>
 											</div>
 										</td>
 									</tr>

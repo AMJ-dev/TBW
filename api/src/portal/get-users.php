@@ -28,23 +28,21 @@
                 u.mfa_enabled,
                 u.last_login_at,
                 u.account_status,
+                u.is_organisation_admin,
+                u.access_group_id,
                 u.created_at,
                 u.updated_at,
-                om.role_id,
                 om.job_title,
                 om.membership_status,
                 om.invited_by,
                 om.joined_at,
                 om.created_at AS membership_created_at,
-                r.role_key,
-                r.role_name,
-                r.scope,
-                r.description AS role_description
+                ag.name AS access_group_name
             FROM organisation_members om
             INNER JOIN users u
                 ON u.id = om.user_id
-            INNER JOIN roles r
-                ON r.id = om.role_id
+            LEFT JOIN access_groups ag
+                ON ag.id = u.access_group_id
             WHERE om.organisation_id = :organisation_id
             ORDER BY om.created_at DESC
         ");
@@ -75,8 +73,7 @@
                 $mfaEnabled++;
             }
 
-            $user["role"] = $user["role_name"];
-            $user["role_in_org"] = $user["role_name"];
+            $user["access_label"] = !empty($user["is_organisation_admin"]) ? "Organisation administrator" : ($user["access_group_name"] ?: "No access group");
             $user["two_factor_enabled"] = (bool)$user["mfa_enabled"];
         }
 

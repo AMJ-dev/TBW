@@ -7,12 +7,7 @@
     }
 
     try {
-        $q = $conn->prepare("SELECT role_key FROM roles WHERE id = :id AND scope = 'system' AND is_active = 1 LIMIT 1");
-        $q->bindValue(":id", $my_details->system_role_id);
-        $q->execute();
-        $role = $q->fetch(PDO::FETCH_ASSOC);
-
-        if (!$role || $role["role_key"] !== "system_admin") {
+        if (($my_details->account_type ?? "") !== "system" || !(bool)($my_details->is_system_admin ?? false)) {
             echo json_encode(["error" => true, "data" => "Access denied", "code" => null]);
             exit;
         }

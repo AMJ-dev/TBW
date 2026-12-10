@@ -10,6 +10,7 @@ const ContactPage = lazy(() => import("@/pages/public/contact-page"));
 const FaqPage = lazy(() => import("@/pages/public/faq-page"));
 const NewsPage = lazy(() => import("@/pages/public/news-page"));
 const QuotePage = lazy(() => import("@/pages/public/quote-page"));
+const CalculateDutyPage = lazy(() => import("@/pages/public/calculate-duty"));
 const ServicesPage = lazy(() => import("@/pages/public/services-page"));
 const TrackingPage = lazy(() => import("@/pages/public/tracking-page"));
 const VerifyPage = lazy(() => import("@/pages/public/verify-page"));
@@ -38,10 +39,12 @@ const EditProfilePage = lazy(() => import("@/pages/profile/edit"));
 
 const AdminPage = lazy(() => import("@/pages/admin"));
 const AdminAuditPage = lazy(() => import("@/pages/admin/audit"));
+const AdminEnquiriesPage = lazy(() => import("@/pages/admin/enquiries"));
 const AdminConfigurationPage = lazy(() => import("@/pages/admin/configuration/"));
 const AdminOrganisationsPage = lazy(() => import("@/pages/admin/organisations"));
 const AdminOrganisationDetailsPage = lazy(() => import("@/pages/admin/organisation-details"));
-const AdminRolesPage = lazy(() => import("@/pages/admin/roles"));
+const AccessControlPage = lazy(() => import("@/pages/access-control"));
+const AccessGroupFormPage = lazy(() => import("@/pages/access-group-form").then((module) => ({ default: module.AccessGroupFormRoute })));
 const AdminUsersPage = lazy(() => import("@/pages/admin/users"));
 const AdminAddUsersPage = lazy(() => import("@/pages/admin/add-user"));
 const AdminUserDetailsPage = lazy(() => import("@/pages/admin/user-details"));
@@ -58,7 +61,6 @@ const AdminOrganisationConfigurationPage = lazy(() => import("@/pages/admin/conf
 const AdminSecurityConfigurationPage = lazy(() => import("@/pages/admin/configuration/security"));
 const AdminStorageConfigurationPage = lazy(() => import("@/pages/admin/configuration/storage"));
 const AdminTerminalConfigurationPage = lazy(() => import("@/pages/admin/configuration/terminal"));
-const AdminRetentionConfigurationPage = lazy(() => import("@/pages/admin/configuration/retention"));
 const AdminLocationsConfigurationPage = lazy(()=> import("@/pages/admin/configuration/locations"))
 const AdminCustomsEquipmentPage = lazy(()=> import("@/pages/admin/configuration/equipment"))
 const AdminCustomsTariffsConfigurationPage = lazy(() => import("@/pages/admin/configuration/customs-tariffs"));
@@ -67,15 +69,14 @@ const FinancePage = lazy(() => import("@/pages/finance"));
 const FinanceDashboardPage = lazy(() => import("@/pages/finance/dashboard"));
 const FinanceInvoicesPage = lazy(() => import("@/pages/finance/invoices"));
 const FinancePaymentsPage = lazy(() => import("@/pages/finance/payments"));
- 
+
 const FinanceCreditPage = lazy(() => import("@/pages/finance/credit/all"));
 const PortalCreditPage = lazy(() => import("@/pages/finance/credit/portal"));
 const PortalCreditApplyPage = lazy(() => import("@/pages/finance/credit/apply"));
-		
+
 const FinanceCreditTiersPage = lazy(() => import("@/pages/finance/credit-tiers"));
 const FinanceCreditTierFormPage = lazy(() => import("@/pages/finance/credit-tiers/form"));
 const FinanceCollectionsPage = lazy(() => import("@/pages/finance/collections"));
-const FinanceStatementPage = lazy(() => import("@/pages/finance/statement"));
 const FinanceApprovalsPage = lazy(() => import("@/pages/finance/approvals"));
 const FinanceTaxPage = lazy(() => import("@/pages/finance/tax"));
 const FinanceReconciliationPage = lazy(() => import("@/pages/finance/reconciliation"));
@@ -124,33 +125,20 @@ const OperationsManifestReviewPage = lazy(() => import("@/pages/manifest/review"
 const OperationsManifestIntakePage = lazy(() => import("@/pages/manifest/intake"));
 const OperationsManifestDetailsPage = lazy(() => import("@/pages/manifest/details"));
 
-const OperationsValueAddedPage = lazy(() => import("@/pages/operations/value-added/"));
-const OperationsValueAddedNewPage = lazy(() => import("@/pages/operations/value-added/new"));
-const OperationsValueAddedDetailsPage = lazy(() => import("@/pages/operations/value-added/details"));
-
 const OperationsReviewPage = lazy(() => import("@/pages/shipment/review"));
 const OperationsShipmentReviewPage = lazy(() => import("@/pages/shipment/shipment-review-details"));
 const OperationDocumentationPage = lazy(()=>import("@/pages/operations/documentation/"))
 const OperationDocumentDetailsPage = lazy(()=>import("@/pages/operations/documentation/details"))
 const OperationsOverstayPage = lazy(()=>import("@/pages/operations/overstay"))
 const PortalDashboardPage = lazy(() => import("@/pages/portal/dashboard"));
-const CargoPage = lazy(() => import("@/pages/portal/cargo"));
-const CargoDetailPage = lazy(() => import("@/pages/portal/cargo/$id"));
-const ContainerDetailPage = lazy(() => import("@/pages/portal/cargo/container"));
-const PackageDetailPage = lazy(() => import("@/pages/portal/cargo/package"));
-const ServiceRequestPage = lazy(() => import("@/pages/portal/cargo/service-request"));
-const DiscrepancyClaimPage = lazy(() => import("@/pages/portal/cargo/claim"));
 const PortalDocumentsPage = lazy(() => import("@/pages/portal/documents/"));
 const PortalDocumentDetailsPage = lazy(() => import("@/pages/portal/documents/details"));
 const PortalInvoicesPage = lazy(() => import("@/pages/portal/invoices"));
 const PortalPaymentsPage = lazy(() => import("@/pages/portal/payments"));
-const InvoiceDisputePage = lazy(() => import("@/pages/portal/payments/dispute"));
 const StatementPage = lazy(() => import("@/pages/portal/statement"));
-const KycPage = lazy(() => import("@/pages/portal/kyc"));
 const PortalShipmentsPage = lazy(() => import("@/pages/portal/shipment"));
 const NewPortalShipmentPage = lazy(() => import("@/pages/portal/shipment/new"));
 const PortalShipmentDetailsPage = lazy(() => import("@/pages/portal/shipment/details"));
-const DelegationPage = lazy(() => import("@/pages/portal/delegation"));
 const PortalUsersPage = lazy(() => import("@/pages/portal/users"));
 
 const ReportsPage = lazy(() => import("@/pages/reports/"));
@@ -178,6 +166,7 @@ export default function Routers() {
 					<Route path="/faq" element={<FaqPage />} />
 					<Route path="/news" element={<NewsPage />} />
 					<Route path="/quote" element={<QuotePage />} />
+					<Route path="/calculate-duty" element={<CalculateDutyPage />} />
 					<Route path="/services" element={<ServicesPage />} />
 					<Route path="/tracking" element={<TrackingPage />} />
 					<Route path="/verify" element={<VerifyPage />} />
@@ -195,23 +184,25 @@ export default function Routers() {
 					<Route path="/forgot-password" element={<ForgotPasswordPage />} />
 					<Route path="/reset-password" element={<ResetPasswordPage />} />
 					<Route path="/logout" element={<LogoutPage />} />
-					<Route path="/session-management" element={<SessionManagementPage />} />
-					<Route path="/change-password" element={<ChangePasswordPage />} />
-
 					<Route path="/otp" element={<OtpPage />} />
 					<Route path="/mfa" element={<MfaChallengePage />} />
 
 					<Route element={<RequireAuth />}>
 						<Route path="/mfa/setup" element={<MfaSetupPage />} />
+						<Route path="/session-management" element={<SessionManagementPage />} />
+						<Route path="/change-password" element={<ChangePasswordPage />} />
 						<Route path="/my-profile" element={<MyProfilePage />} />
 						<Route path="/profile/edit" element={<EditProfilePage />} />
 
 						<Route path="/admin" element={<AdminPage />} />
 						<Route path="/admin/audit" element={<AdminAuditPage />} />
+						<Route path="/admin/enquiries" element={<AdminEnquiriesPage />} />
 						<Route path="/admin/configuration" element={<AdminConfigurationPage />} />
 						<Route path="/admin/organisations" element={<AdminOrganisationsPage />} />
 						<Route path="/admin/organisations/:id" element={<AdminOrganisationDetailsPage />} />
-						<Route path="/admin/roles" element={<AdminRolesPage />} />
+						<Route path="/admin/access-control" element={<AccessControlPage />} />
+						<Route path="/admin/access-control/groups/new" element={<AccessGroupFormPage />} />
+						<Route path="/admin/access-control/groups/:groupId/edit" element={<AccessGroupFormPage />} />
 						<Route path="/admin/users" element={<AdminUsersPage />} />
 						<Route path="/admin/user/add" element={<AdminAddUsersPage />} />
 						<Route path="/admin/users/:id" element={<AdminUserDetailsPage />} />
@@ -232,42 +223,46 @@ export default function Routers() {
 						<Route path="/admin/configuration/financial" element={<AdminFinancialConfigurationPage />} />
 						<Route path="/admin/configuration/financial" element={<AdminFinancialConfigurationPage />} />
 						<Route path="/admin/configuration/financial" element={<AdminFinancialConfigurationPage />} />
-						<Route path="/admin/configuration/retention" element={<AdminRetentionConfigurationPage />} />
 						<Route path="/admin/configuration/customs-tariffs" element={<AdminCustomsTariffsConfigurationPage />} />
 						<Route path="/admin/configuration/equipment" element={<AdminCustomsEquipmentPage />} />
-						 
+
 						<Route path="/finance" element={<FinancePage />} />
 						<Route path="/finance/dashboard" element={<FinanceDashboardPage />} />
 						<Route path="/finance/invoices" element={<FinanceInvoicesPage />} />
+						<Route path="/finance/invoices/new" element={<FinanceInvoicesPage />} />
 						<Route path="/finance/payments" element={<FinancePaymentsPage />} />
-					
+						<Route path="/finance/payments/new" element={<FinancePaymentsPage />} />
+
 						<Route path="/finance/credit" element={<FinanceCreditPage />} />
 						<Route path="/finance/credit-tiers" element={<FinanceCreditTiersPage />} />
 						<Route path="/finance/credit-tiers/new" element={<FinanceCreditTierFormPage />} />
 						<Route path="/finance/credit-tiers/:id" element={<FinanceCreditTierFormPage />} />
-						
+
 						<Route path="/portal/credit" element={<PortalCreditPage />} />
 						<Route path="/portal/credit/apply" element={<PortalCreditApplyPage />} />
 
 						<Route path="/finance/collections" element={<FinanceCollectionsPage />} />
-						<Route path="/finance/statement/" element={<FinanceStatementPage />} />
 						<Route path="/finance/approvals" element={<FinanceApprovalsPage />} />
+						<Route path="/finance/approvals/:id" element={<FinanceApprovalsPage />} />
 						<Route path="/finance/tax" element={<FinanceTaxPage />} />
 						<Route path="/finance/reconciliation" element={<FinanceReconciliationPage />} />
+						<Route path="/finance/reconciliation/:id" element={<FinanceReconciliationPage />} />
 
 						<Route path="/gate" element={<GatePage />} />
 						<Route path="/gate/dashboard" element={<GateDashboardPage />} />
 						<Route path="/gate/in" element={<GateConsolePage />} />
 						<Route path="/gate/out" element={<GateConsolePage />} />
-						
+
 						<Route path="/operations" element={<OperationsDashboardPage />} />
 						<Route path="/operations/dashboard" element={<OperationsDashboardPage />} />
 
 						<Route path="/operations/holds" element={<OperationsHoldsPage />} />
+						<Route path="/operations/holds/new" element={<OperationsHoldsPage />} />
+						<Route path="/operations/holds/:id/release" element={<OperationsHoldsPage />} />
 						<Route path="/operations/receiving" element={<OperationsReceivingPage />} />
-						<Route path="/operations/receiving/new" element={<OperationsReceivingNewPage />} />		
-						<Route path="/operations/receiving/details/:id" element={<OperationsReceivingDetailsPage />} />		
-								
+						<Route path="/operations/receiving/new" element={<OperationsReceivingNewPage />} />
+						<Route path="/operations/receiving/details/:id" element={<OperationsReceivingDetailsPage />} />
+
 						<Route path="/operations/examinations" element={<ExaminationsPage />} />
 						<Route path="/operations/examinations/schedule" element={<ScheduleExaminationPage />} />
 						<Route path="/operations/examinations/start/:id" element={<StartExaminationPage />} />
@@ -281,20 +276,16 @@ export default function Routers() {
 						<Route path="/operations/warehouse" element={<OperationsWarehousePage />} />
 						<Route path="/operations/yard" element={<OperationsYardPage />} />
 						<Route path="/operations/manifest" element={<OperationsManifestPage />} />
-						
+
 						<Route path="/operations/inventory" element={<OperationsInventoryPage />} />
 						<Route path="/operations/inventory/:id" element={<OperationsInventoryDetailsPage />} />
-						
+
 						<Route path="/gate/appointments" element={<GateAppointmentsPage />} />
 						<Route path="/gate/appointment/:id" element={<GateAppointmentDetailsPage />} />
 
 						<Route path="/operations/manifests/review" element={<OperationsManifestReviewPage />} />
 						<Route path="/operations/manifests/intake" element={<OperationsManifestIntakePage />} />
 						<Route path="/operations/manifest/details/:id" element={<OperationsManifestDetailsPage />} />
-
-						<Route path="/operations/value-added" element={<OperationsValueAddedPage />} />
-						<Route path="/operations/value-added/new" element={<OperationsValueAddedNewPage />} />		
-						<Route path="/operations/value-added/:id" element={<OperationsValueAddedDetailsPage />} />					
 
 						<Route path="/operations/overrides" element={<OperationsOverridesPage />} />
 						<Route path="/operations/overstay" element={<OperationsOverstayPage />}/>
@@ -303,13 +294,12 @@ export default function Routers() {
 
 						<Route path="/portal" element={<PortalDashboardPage />} />
 						<Route path="/portal/dashboard" element={<PortalDashboardPage />} />
-						<Route path="/portal/cargo" element={<CargoPage />} />
 						<Route path="/portal/shipments" element={<PortalShipmentsPage />} />
 						<Route path="/portal/shipment/new" element={<NewPortalShipmentPage />} />
 						<Route path="/portal/direct-intake" element={<DirectIntakePage />} />
 						<Route path="/portal/shipment/edit/:id" element={<NewPortalShipmentPage />} />
 						<Route path="/portal/shipments/:id" element={<PortalShipmentDetailsPage />} />
-						
+
 						<Route path="/portal/appointments" element={<TransportAppointmentsPage />} />
 						<Route path="/portal/vehicles" element={<TransportVehiclesPage />} />
 						<Route path="/portal/vehicle/add" element={<TransportVehicleFormPage />} />
@@ -322,31 +312,28 @@ export default function Routers() {
 						<Route path="/portal/vehicle/details/:id" element={<TransportVehicleDetailsPage />} />
 						<Route path="/portal/passes" element={<TransportPassesPage />} />
 						<Route path="/portal/passes/:id" element={<TransportPassDetailsPage />} />
-						
-						<Route path="/portal/cargo/:id" element={<CargoDetailPage />} />
-						<Route path="/portal/containers/:id" element={<ContainerDetailPage />} />
-						<Route path="/portal/packages/:id" element={<PackageDetailPage />} />
-						<Route path="/portal/cargo/:id/service-request" element={<ServiceRequestPage />} />
-						<Route path="/portal/cargo/:id/claim" element={<DiscrepancyClaimPage />} />
-						
+
+
 						<Route path="/portal/documents" element={<PortalDocumentsPage />} />
 						<Route path="/portal/documents/:id" element={<PortalDocumentDetailsPage />} />
 						<Route path="/portal/invoices" element={<PortalInvoicesPage />} />
 						<Route path="/portal/payments" element={<PortalPaymentsPage />} />
-						<Route path="/portal/payments/dispute" element={<InvoiceDisputePage />} />
+						<Route path="/portal/payments/remittance" element={<PortalPaymentsPage />} />
 						<Route path="/portal/statement" element={<StatementPage />} />
-						<Route path="/portal/kyc" element={<KycPage />} />
-						<Route path="/portal/delegation" element={<DelegationPage />} />
 						<Route path="/portal/users" element={<PortalUsersPage />} />
+						<Route path="/portal/users/invite" element={<PortalUsersPage />} />
+						<Route path="/portal/access-control" element={<AccessControlPage />} />
+						<Route path="/portal/access-control/groups/new" element={<AccessGroupFormPage />} />
+						<Route path="/portal/access-control/groups/:groupId/edit" element={<AccessGroupFormPage />} />
 
 						<Route path="/reports" element={<ReportsPage />} />
 						<Route path="/reports/operations" element={<ReportsOperationsPage />} />
 						<Route path="/reports/financial" element={<ReportsFinancialPage />} />
 						<Route path="/reports/compliance" element={<ReportsCompliancePage />} />
-						
+
 						<Route path="/organisation-resubmit" element={<OrganisationResubmitPage />} />
 						<Route path="/organisation/review" element={<OrganisationResubmitPage />} />
-						
+
 					</Route>
 
 					<Route path="/401" element={<Unauthorized />} />

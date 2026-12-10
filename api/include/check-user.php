@@ -51,6 +51,8 @@
 
         unset($my_details->password);
         require_once __DIR__ . '/set-cookie.php';
+        require_once __DIR__ . '/access-control.php';
+        access_control_enforce_request($conn, $my_details);
     } catch (Exception $e) {
         invalid_token();
     }

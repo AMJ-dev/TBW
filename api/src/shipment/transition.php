@@ -20,23 +20,8 @@ try {
 
     $userId = (string) ($my_details->id ?? "");
     $accountType = (string) ($my_details->account_type ?? "");
-    $systemRoleId = (string) ($my_details->system_role_id ?? "");
-
     if ($userId === "") respond(401, true, "Authentication required.");
-    if ($accountType !== "system" || $systemRoleId === "") {
-        respond(403, true, "You do not have permission to update shipments.");
-    }
-
-    $permStmt = $conn->prepare("
-        SELECT 1
-        FROM role_permissions rp
-        INNER JOIN permissions p ON p.id = rp.permission_id
-        WHERE rp.role_id = :role_id
-          AND p.permission_key = 'operations.manage'
-        LIMIT 1
-    ");
-    $permStmt->execute([":role_id" => $systemRoleId]);
-    if (!$permStmt->fetchColumn()) {
+    if ($accountType !== "system") {
         respond(403, true, "You do not have permission to update shipments.");
     }
 
@@ -212,6 +197,7 @@ try {
             $holdsStmt = $conn->prepare("
                 SELECT COUNT(*) FROM portal_shipment_holds
                 WHERE shipment_id = :shipment_id AND released_at IS NULL
+                  AND (container_scoped = 0 OR container_id IS NOT NULL)
             ");
             $holdsStmt->execute([":shipment_id" => $shipmentId]);
             if ((int) $holdsStmt->fetchColumn() > 0) {

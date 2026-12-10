@@ -82,7 +82,7 @@ const audienceConfig: Record<AudienceKey, AudienceConfig> = {
 		faqs: [
 			{
 				q: "Do I need to be an existing customer?",
-				a: "No. You can request a quote for a new consignment, or request a quote for a service if you're an existing customer with a specific requirement.",
+				a: "No. You can calculate custom duties for a new consignment, or use the duty calculator for a service if you're an existing customer with a specific requirement.",
 			},
 			{
 				q: "How do I know what my cargo is doing?",
@@ -93,7 +93,7 @@ const audienceConfig: Record<AudienceKey, AudienceConfig> = {
 				a: "No. TRÏNŪ supports and coordinates the clearance process. Customs examinations, assessments, releases, and other statutory decisions remain solely with the competent authority.",
 			},
 		],
-		ctaPrimary: { label: "Request a quote", to: "/quote" },
+		ctaPrimary: { label: "Calculate custom duties", to: "/calculate-duty" },
 		ctaSecondary: { label: "Track cargo", to: "/tracking" },
 	},
 	agents: {
@@ -146,7 +146,7 @@ const audienceConfig: Record<AudienceKey, AudienceConfig> = {
 		faqs: [
 			{
 				q: "Do I need an existing relationship with TRÏNŪ?",
-				a: "No. You can start by requesting a quote for a specific consignment. Delegation from your client is set up during onboarding.",
+				a: "No. You can start by calculating custom duties for a specific consignment. Delegation from your client is set up during onboarding.",
 			},
 			{
 				q: "How does client delegation work?",
@@ -157,7 +157,7 @@ const audienceConfig: Record<AudienceKey, AudienceConfig> = {
 				a: "Yes. TRÏNŪ adds an option — it doesn't ask you to abandon existing relationships. Positioning is deliberately complementary.",
 			},
 		],
-		ctaPrimary: { label: "Request a quote", to: "/quote" },
+		ctaPrimary: { label: "Calculate custom duties", to: "/calculate-duty" },
 		ctaSecondary: { label: "Contact operations", to: "/contact" },
 	},
 	"shipping-lines": {

@@ -681,6 +681,7 @@
             INSERT INTO users (
                 id,
                 organisation_id,
+                is_organisation_admin,
                 account_type,
                 full_name,
                 email,
@@ -694,6 +695,7 @@
             VALUES (
                 :id,
                 :organisation_id,
+                1,
                 'organisation',
                 :full_name,
                 :email,
@@ -717,31 +719,11 @@
             ":phone_verified_at" => $request->phone_verified_at
         ]);
 
-        $roleStmt = $conn->prepare("
-            SELECT id
-            FROM roles
-            WHERE role_key = 'organisation_owner'
-            AND scope = 'organisation'
-            AND is_active = 1
-            LIMIT 1
-        ");
-
-        $roleStmt->execute();
-
-        $ownerRole = $roleStmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$ownerRole) {
-            throw new RuntimeException(
-                "Organisation owner role is not configured."
-            );
-        }
-
         $memberStmt = $conn->prepare("
             INSERT INTO organisation_members (
                 id,
                 organisation_id,
                 user_id,
-                role_id,
                 job_title,
                 membership_status,
                 joined_at
@@ -750,7 +732,6 @@
                 :id,
                 :organisation_id,
                 :user_id,
-                :role_id,
                 :job_title,
                 'pending',
                 NULL
@@ -761,7 +742,6 @@
             ":id" => generateId(),
             ":organisation_id" => $organisationId,
             ":user_id" => $userId,
-            ":role_id" => $ownerRole["id"],
             ":job_title" => $job_title !== "" ? $job_title : null
         ]);
 

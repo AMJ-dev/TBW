@@ -233,6 +233,21 @@ export default function GateVehiclesRoute() {
 		return { total, approved, pending, expired, withDriver };
 	}, [vehicles]);
 
+	const exportRegistry = () => {
+		if (!filteredVehicles.length) return;
+		const columns = ["Plate", "Vehicle type", "Make", "Model", "Year", "Transporter", "Owner", "Capacity", "Status", "Assigned drivers"];
+		const rows = filteredVehicles.map((vehicle) => [vehicle.plate, vehicle.kind, vehicle.make, vehicle.model, vehicle.year, vehicle.transporter, vehicle.owner, vehicle.capacity, vehicle.status, vehicle.drivers.map((driver) => driver.name).join("; ")]);
+		const csv = [columns, ...rows].map((row) => row.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+		const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+		const anchor = document.createElement("a");
+		anchor.href = url;
+		anchor.download = `trinu-vehicle-registry-${new Date().toLocaleDateString("en-CA")}.csv`;
+		document.body.appendChild(anchor);
+		anchor.click();
+		anchor.remove();
+		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+	};
+
 	const mutateStatus = async (
 		endpoint: string,
 		id: string,
@@ -365,7 +380,8 @@ export default function GateVehiclesRoute() {
 						<Button
 							variant="outline"
 							className="border-line bg-paper text-ink hover:bg-sand"
-							onClick={() => toast.success("Registry exported locally.")}
+							onClick={exportRegistry}
+							disabled={loading || !filteredVehicles.length}
 						>
 							<Download className="mr-1.5 size-4" />
 							Export registry
@@ -432,7 +448,7 @@ export default function GateVehiclesRoute() {
 							<Filter className="size-4 text-ink-soft" />
 
 							{statusFilters.map((s) => (
-								<button
+								<Button unstyled
 									key={s}
 									type="button"
 									onClick={() => setStatusFilter(s)}
@@ -444,7 +460,7 @@ export default function GateVehiclesRoute() {
 									)}
 								>
 									{s === "all" ? "All" : s}
-								</button>
+								</Button>
 							))}
 						</div>
 					</div>

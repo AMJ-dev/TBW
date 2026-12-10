@@ -331,7 +331,7 @@ export default function AdminAuditRoute() {
 									className="h-10 border-line bg-sand pl-9 text-sm text-ink"
 								/>
 								{query && (
-									<button
+									<Button unstyled
 										onClick={() => {
 											setQuery("");
 											setPage(1);
@@ -339,7 +339,7 @@ export default function AdminAuditRoute() {
 										className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink"
 									>
 										<X className="size-4" />
-									</button>
+									</Button>
 								)}
 							</div>
 
@@ -620,7 +620,7 @@ export default function AdminAuditRoute() {
 						) : (
 							logs.map((log) => (
 								<div key={log.id} className="p-4">
-									<button
+									<Button unstyled
 										onClick={() =>
 											setExpandedId((current) =>
 												current === log.id ? null : log.id
@@ -668,7 +668,7 @@ export default function AdminAuditRoute() {
 												{formatDate(log.created_at)}
 											</span>
 										</div>
-									</button>
+									</Button>
 
 									{expandedId === log.id && (
 										<div className="mt-4 space-y-3 rounded-xl bg-sand/70 p-3">

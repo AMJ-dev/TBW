@@ -80,7 +80,7 @@ function Toggle({
 	label: string;
 }) {
 	return (
-		<button
+		<Button unstyled
 			type="button"
 			role="switch"
 			aria-checked={checked}
@@ -97,7 +97,7 @@ function Toggle({
 					checked ? "translate-x-5" : "translate-x-0.5"
 				)}
 			/>
-		</button>
+		</Button>
 	);
 }
 
@@ -800,7 +800,7 @@ export default function AdminSecurityConfigurationPage() {
 							<SettingRow
 								icon={UserCheck}
 								label="Alert on privilege changes"
-								description="Surface changes to roles, permissions and privileged accounts."
+								description="Surface changes to access groups, page access and administrator accounts."
 								checked={config.alertOnPrivilegeChanges}
 								onChange={(value) =>
 									update("alertOnPrivilegeChanges", value)

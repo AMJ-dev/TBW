@@ -4,6 +4,7 @@ import UserContext from "@/lib/userContext";
 import { api_url } from "@/lib/constants";
 import { toast } from "sonner";
 
+
 export const check_login = ()=>{
 	const { auth } = useContext(UserContext);
 	return new Promise((resolve, reject)=>{
@@ -98,4 +99,11 @@ export const statusLabel = (status?: string | null): string => {
         .replace(/[_-]+/g, " ")                
         .toLowerCase()                         
         .replace(/\b\w/g, (value) => value.toUpperCase()); 
+};
+export const generate_tx_ref = (user_id?: string | number): string => {
+    const random_hash = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
+    const owner = String(user_id ?? "ORG").replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase() || "ORG";
+    return `TRN-${Date.now().toString(36)}-${random_hash.slice(0, 12)}-${owner}`;
 };

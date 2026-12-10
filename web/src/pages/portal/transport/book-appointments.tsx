@@ -459,7 +459,7 @@ export default function GateBookAppointmentsPage() {
 												);
 
 												return (
-													<button
+													<Button unstyled
 														key={vehicle.id}
 														type="button"
 														onMouseDown={(event) =>
@@ -493,7 +493,7 @@ export default function GateBookAppointmentsPage() {
 														</span>
 
 														<Check className="size-4 shrink-0 text-orange" />
-													</button>
+													</Button>
 												);
 											})
 										) : (
@@ -563,7 +563,7 @@ export default function GateBookAppointmentsPage() {
 							) : (
 								<div className="mt-2 space-y-2">
 									{approvedDrivers.map((driver) => (
-										<button
+										<Button unstyled
 											key={driver.id}
 											type="button"
 											onClick={() => setSelectedDriver(driver)}
@@ -606,7 +606,7 @@ export default function GateBookAppointmentsPage() {
 													<Check className="size-3" />
 												)}
 											</span>
-										</button>
+										</Button>
 									))}
 								</div>
 							)}
@@ -652,11 +652,11 @@ export default function GateBookAppointmentsPage() {
 									{searchingShipments ? (
 										<div className="p-4 text-sm text-ink-soft">Searching eligible shipments...</div>
 									) : eligibleShipments.length ? eligibleShipments.map((shipment) => (
-										<button key={shipment.shipment_id ?? shipment.id} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => handleSelectShipment(shipment)} className="w-full border-b border-line p-3 text-left last:border-0 hover:bg-sand">
+										<Button unstyled key={shipment.shipment_id ?? shipment.id} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => handleSelectShipment(shipment)} className="w-full border-b border-line p-3 text-left last:border-0 hover:bg-sand">
 											<span className="block font-mono text-sm font-bold text-ink">{shipment.bill_of_lading}</span>
 											<span className="mt-1 block text-xs text-ink-soft">{shipment.shipment_reference ?? "Shipment"} · {shipment.status} · Manifest: {shipment.manifest_status}</span>
 											<span className="mt-1 block text-xs text-ink-soft">{shipment.containers?.length ?? 0} eligible container(s)</span>
-										</button>
+										</Button>
 									)) : <p className="p-4 text-sm text-ink-soft">No eligible shipment found. The manifest must be validated and the shipment status must be EXPECTED.</p>}
 								</div>
 							)}

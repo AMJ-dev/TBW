@@ -28,7 +28,12 @@
                 u.phone,
                 u.account_type,
                 o.organisation_name,
-                r.role_name
+                CASE
+                    WHEN u.account_type = 'system' AND u.is_system_admin = 1 THEN 'System administrator'
+                    WHEN u.account_type = 'system' THEN 'Terminal staff'
+                    WHEN u.is_organisation_admin = 1 THEN 'Organisation administrator'
+                    ELSE 'Organisation user'
+                END AS account_label
             FROM user_invitations ui
             INNER JOIN users u
                 ON u.id = ui.user_id
@@ -37,12 +42,6 @@
             LEFT JOIN organisation_members om
                 ON om.user_id = u.id
                 AND om.membership_status != 'revoked'
-            LEFT JOIN roles r
-                ON r.id = CASE
-                    WHEN u.account_type = 'system'
-                    THEN u.system_role_id
-                    ELSE om.role_id
-                END
             WHERE ui.token_hash = :token_hash
             ORDER BY ui.created_at DESC
             LIMIT 1
@@ -77,7 +76,7 @@
                     "phone" => $invite["phone"],
                     "account_type" => $invite["account_type"],
                     "organisation_name" => $invite["organisation_name"],
-                    "role_name" => $invite["role_name"],
+                    "account_label" => $invite["account_label"],
                     "expires_at" => $invite["expires_at"],
                     "state" => "used"
                 ]
@@ -95,7 +94,7 @@
                     "phone" => $invite["phone"],
                     "account_type" => $invite["account_type"],
                     "organisation_name" => $invite["organisation_name"],
-                    "role_name" => $invite["role_name"],
+                    "account_label" => $invite["account_label"],
                     "expires_at" => $invite["expires_at"],
                     "state" => "invalid"
                 ]
@@ -113,7 +112,7 @@
                     "phone" => $invite["phone"],
                     "account_type" => $invite["account_type"],
                     "organisation_name" => $invite["organisation_name"],
-                    "role_name" => $invite["role_name"],
+                    "account_label" => $invite["account_label"],
                     "expires_at" => $invite["expires_at"],
                     "state" => "expired"
                 ]
@@ -130,7 +129,7 @@
                 "phone" => $invite["phone"],
                 "account_type" => $invite["account_type"],
                 "organisation_name" => $invite["organisation_name"],
-                "role_name" => $invite["role_name"],
+                "account_label" => $invite["account_label"],
                 "expires_at" => $invite["expires_at"],
                 "state" => "valid"
             ]

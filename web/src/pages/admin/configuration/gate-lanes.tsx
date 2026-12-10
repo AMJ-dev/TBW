@@ -662,7 +662,7 @@ export default function AdminGatelaneConfigurationPage() {
                 </div>
               </div>
 
-              <button
+              <Button unstyled
                 type="button"
                 aria-label="Close form"
                 onClick={resetForm}
@@ -670,7 +670,7 @@ export default function AdminGatelaneConfigurationPage() {
                 className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-soft transition hover:bg-sand hover:text-ink disabled:opacity-50"
               >
                 <X className="size-4" />
-              </button>
+              </Button>
             </div>
 
             <form
@@ -1088,7 +1088,7 @@ export default function AdminGatelaneConfigurationPage() {
                 </p>
               </div>
 
-              <button
+              <Button unstyled
                 type="button"
                 onClick={closeDeleteDialog}
                 disabled={saving}
@@ -1096,7 +1096,7 @@ export default function AdminGatelaneConfigurationPage() {
                 className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-soft transition hover:bg-sand hover:text-ink disabled:opacity-50"
               >
                 <X className="size-5" />
-              </button>
+              </Button>
             </div>
 
             <form
@@ -1329,7 +1329,7 @@ function ActionButton({
   children: React.ReactNode;
 }) {
   return (
-    <button
+    <Button unstyled
       type="button"
       title={label}
       aria-label={label}
@@ -1344,6 +1344,6 @@ function ActionButton({
       )}
     >
       {children}
-    </button>
+    </Button>
   );
 }

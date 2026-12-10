@@ -67,10 +67,11 @@ interface OrgStaff {
 	full_name: string;
 	email: string;
 	phone?: string | null;
-	role_in_org?: string | null;
 	pics?: string | null;
 	account_type?: string | null;
 	account_status?: string | null;
+	is_organisation_admin?: boolean;
+	access_group_name?: string | null;
 	email_verified_at?: string | null;
 	phone_verified_at?: string | null;
 	mfa_enabled?: number | boolean;
@@ -78,11 +79,6 @@ interface OrgStaff {
 	password_changed_at?: string | null;
 	user_created_at?: string | null;
 	user_updated_at?: string | null;
-	role_id?: string | null;
-	role_key?: string | null;
-	role_name?: string | null;
-	role_scope?: string | null;
-	role_description?: string | null;
 	job_title?: string | null;
 	membership_status?: string | null;
 	invited_by?: string | null;
@@ -165,15 +161,6 @@ interface RegistrationRow {
 	updated_at?: string | null;
 }
 
-interface RoleRow {
-	id: string;
-	role_key: string;
-	role_name: string;
-	scope: string;
-	description?: string;
-	is_active?: number | boolean;
-}
-
 interface OrgDetailPayload {
 	organization?: OrgDetail;
 	staff?: OrgStaff[];
@@ -181,7 +168,6 @@ interface OrgDetailPayload {
 	document_summary?: DocSummary;
 	registrations?: RegistrationRow[];
 	member_summary?: MemberSummary;
-	roles?: RoleRow[];
 	containers?: OrgContainer[];
 }
 
@@ -289,7 +275,6 @@ const extractPayload = (raw: any): OrgDetailPayload => {
 			document_summary: raw.document_summary,
 			registrations: raw.registrations ?? [],
 			member_summary: raw.member_summary,
-			roles: raw.roles ?? [],
 			containers: raw.containers ?? [],
 		};
 	}
@@ -311,7 +296,6 @@ export default function AdminOrganisationDetailsPage() {
 	const [documents, setDocuments] = useState<OrgDocument[]>([]);
 	const [containers, setContainers] = useState<OrgContainer[]>([]);
 	const [registrations, setRegistrations] = useState<RegistrationRow[]>([]);
-	const [roles, setRoles] = useState<RoleRow[]>([]);
 	const [docSummary, setDocSummary] = useState<DocSummary | null>(null);
 	const [memberSummary, setMemberSummary] = useState<MemberSummary | null>(null);
 
@@ -342,7 +326,6 @@ export default function AdminOrganisationDetailsPage() {
 			setDocuments(payload.documents ?? []);
 			setContainers(payload.containers ?? []);
 			setRegistrations(payload.registrations ?? []);
-			setRoles(payload.roles ?? []);
 			setDocSummary(payload.document_summary ?? null);
 			setMemberSummary(payload.member_summary ?? null);
 		} catch (err: any) {
@@ -365,6 +348,35 @@ export default function AdminOrganisationDetailsPage() {
 			setGeneralReason("");
 		}
 	}, [rejectMode]);
+
+	const exportOrganisationRecord = () => {
+		if (!org) return;
+		const rows: unknown[][] = [
+			["Organisation", "Legal name", org.name, org.status, org.rejection_reason ?? ""],
+			["Organisation", "Type", org.type, "", ""],
+			["Organisation", "Registration number", org.rc_number ?? "", "", ""],
+			["Organisation", "Tax identification number", org.tin ?? "", "", ""],
+			["Organisation", "Sector", org.sector ?? "", "", ""],
+			["Organisation", "Registered address", org.registered_address ?? org.address ?? "", "", ""],
+			["Organisation", "Website", org.website ?? "", "", ""],
+			["Organisation", "Contact email", org.contact_email ?? "", "", ""],
+			["Organisation", "Contact phone", org.contact_phone ?? "", "", ""],
+			["Organisation", "Created", org.created_at ?? "", "", ""],
+			["Organisation", "Verified at", org.verified_at ?? "", "", ""],
+			...documents.map((document) => ["Document", document.label, document.file_name ?? "", document.status, document.rejection_reason ?? document.licence_reference ?? ""]),
+		];
+		const csv = [["Record type", "Field", "Value", "Status", "Notes"], ...rows]
+			.map((row) => row.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(","))
+			.join("\r\n");
+		const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+		const anchor = document.createElement("a");
+		anchor.href = url;
+		anchor.download = `trinu-organisation-${org.id}-record.csv`;
+		document.body.appendChild(anchor);
+		anchor.click();
+		anchor.remove();
+		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+	};
 
 	const initialiseRejectDecisions = () => {
 		const next: Record<
@@ -634,7 +646,8 @@ export default function AdminOrganisationDetailsPage() {
 					<Button
 						variant="outline"
 						className="border-line bg-paper text-ink hover:bg-sand"
-						onClick={() => toast.success("Export queued.")}
+						onClick={exportOrganisationRecord}
+						disabled={!org || loading}
 					>
 						<Download className="size-4" />
 						Export
@@ -796,7 +809,7 @@ export default function AdminOrganisationDetailsPage() {
 									</div>
 
 									<div className="mt-4 flex flex-wrap items-center gap-2">
-										<button
+										<Button unstyled
 											type="button"
 											onClick={() => setDocumentDecision(d.id, "approve")}
 											className={cn(
@@ -808,8 +821,8 @@ export default function AdminOrganisationDetailsPage() {
 										>
 											<Check className="size-3.5" />
 											Approve
-										</button>
-										<button
+										</Button>
+										<Button unstyled
 											type="button"
 											onClick={() => setDocumentDecision(d.id, "reject")}
 											className={cn(
@@ -821,7 +834,7 @@ export default function AdminOrganisationDetailsPage() {
 										>
 											<XCircle className="size-3.5" />
 											Reject
-										</button>
+										</Button>
 									</div>
 
 									{decision.mode === "reject" && (
@@ -969,7 +982,7 @@ export default function AdminOrganisationDetailsPage() {
 									? registrations.length
 									: null;
 							return (
-								<button
+								<Button unstyled
 									key={t.key}
 									type="button"
 									onClick={() => setTab(t.key)}
@@ -994,7 +1007,7 @@ export default function AdminOrganisationDetailsPage() {
 											{badge}
 										</span>
 									)}
-								</button>
+								</Button>
 							);
 						})}
 					</div>
@@ -1095,35 +1108,6 @@ export default function AdminOrganisationDetailsPage() {
 									</dl>
 								</section>
 
-								{roles.length > 0 && (
-									<section className="rounded-2xl bg-paper p-6 ring-1 ring-line">
-										<p className="font-mono text-[10px] uppercase tracking-[0.16em] text-orange">
-											Roles used in this organisation
-										</p>
-										<ul className="mt-4 space-y-3">
-											{roles.map((r) => (
-												<li
-													key={r.id}
-													className="flex flex-wrap items-start justify-between gap-3 rounded-lg bg-sand p-3 ring-1 ring-line"
-												>
-													<div>
-														<p className="text-[13px] font-semibold text-ink">
-															{r.role_name}
-														</p>
-														{r.description && (
-															<p className="mt-0.5 text-[11px] leading-5 text-ink-soft">
-																{r.description}
-															</p>
-														)}
-													</div>
-													<span className="rounded bg-paper px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-soft ring-1 ring-line">
-														{r.scope}
-													</span>
-												</li>
-											))}
-										</ul>
-									</section>
-								)}
 							</div>
 
 							<div className="rounded-2xl bg-slate p-5 text-sand ring-1 ring-slate">
@@ -1248,10 +1232,10 @@ export default function AdminOrganisationDetailsPage() {
 											</div>
 											<div className="min-w-[180px]">
 												<p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
-													Role
+									Access group
 												</p>
 												<p className="mt-0.5 text-[12px] text-ink">
-													{s.role_name ?? s.role_in_org ?? "—"}
+									{s.is_organisation_admin ? "Organisation administrator" : s.access_group_name ?? "No access group"}
 												</p>
 												{s.job_title && (
 													<p className="mt-0.5 text-[11px] text-ink-soft">

@@ -550,7 +550,7 @@ export default function DirectIntakePage() {
                   const complete = step > item.number;
 
                   return (
-                    <button
+                    <Button unstyled
                       key={item.number}
                       type="button"
                       onClick={() => {
@@ -592,7 +592,7 @@ export default function DirectIntakePage() {
                           {item.title}
                         </span>
                       </div>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -759,7 +759,7 @@ export default function DirectIntakePage() {
                     <div>
                       <span className={labelClass}>Consignee type</span>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        <button
+                        <Button unstyled
                           type="button"
                           onClick={() => setConsigneeType("organisation")}
                           className={cn(
@@ -771,8 +771,8 @@ export default function DirectIntakePage() {
                         >
                           <Building2 className="size-3.5" />
                           Organisation
-                        </button>
-                        <button
+                        </Button>
+                        <Button unstyled
                           type="button"
                           onClick={() => {
                             setConsigneeType("individual");
@@ -787,7 +787,7 @@ export default function DirectIntakePage() {
                         >
                           <User className="size-3.5" />
                           Individual
-                        </button>
+                        </Button>
                       </div>
                     </div>
 
@@ -1106,14 +1106,14 @@ export default function DirectIntakePage() {
                     </div>
                   ))}
 
-                  <button
+                  <Button unstyled
                     type="button"
                     onClick={addContainer}
                     className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line py-4 text-xs font-semibold text-ink-soft transition hover:border-orange/50 hover:bg-orange/5 hover:text-orange-deep"
                   >
                     <Plus className="size-4" />
                     Add another container
-                  </button>
+                  </Button>
                 </div>
               </section>
             )}
@@ -1168,14 +1168,14 @@ export default function DirectIntakePage() {
                               {(file.size / 1024).toFixed(1)} KB
                             </p>
                           </div>
-                          <button
+                          <Button unstyled
                             type="button"
                             onClick={() => removeDocument(index)}
                             className="rounded-md p-2 text-ink-soft hover:bg-coral/10 hover:text-coral"
                             aria-label={`Remove ${file.name}`}
                           >
                             <X className="size-4" />
-                          </button>
+                          </Button>
                         </div>
                       ))}
                     </div>
@@ -1502,7 +1502,7 @@ function OrganisationSearchPicker({
               </div>
             ) : results.length ? (
               results.map((item) => (
-                <button
+                <Button unstyled
                   key={item.id}
                   type="button"
                   onClick={() => {
@@ -1522,7 +1522,7 @@ function OrganisationSearchPicker({
                     </span>
                   </span>
                   <Check className="size-4 shrink-0 text-orange-deep" />
-                </button>
+                </Button>
               ))
             ) : (
               <div className="px-3 py-6 text-center text-[12px] text-ink-soft">
@@ -1666,7 +1666,7 @@ function AgentSearchPicker({
               </div>
             ) : results.length ? (
               results.map((item) => (
-                <button
+                <Button unstyled
                   key={item.id}
                   type="button"
                   onClick={() => {
@@ -1690,7 +1690,7 @@ function AgentSearchPicker({
                       {[item.email, item.phone].filter(Boolean).join(" · ")}
                     </p>
                   )}
-                </button>
+                </Button>
               ))
             ) : (
               <div className="px-3 py-6 text-center text-[12px] text-ink-soft">

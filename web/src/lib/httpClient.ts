@@ -1,6 +1,6 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import axiosRetry from 'axios-retry'
 import { api_url } from '@/lib/constants'
+import { toast } from 'sonner'
 
 declare module 'axios' {
     interface AxiosRequestConfig {
@@ -27,6 +27,15 @@ let listeners = new Set<LoadingListener>()
 let active = 0
 const notify = () => listeners.forEach(fn => fn(active > 0))
 
+const showReadRetry = (message: string) => {
+    toast.error(message, {
+        action: {
+            label: 'Retry',
+            onClick: () => window.location.reload(),
+        },
+    })
+}
+
 export const onLoadingChange = (fn: (isLoading: boolean) => void): (() => void) => {
     listeners.add(fn)
     return () => listeners.delete(fn)
@@ -41,20 +50,25 @@ export const http: AxiosInstance = axios.create({
     }
 })
 
-axiosRetry(http, {
-    retries: 3,
-    retryDelay: c => c * 1000,
-    retryCondition: err => {
-        const code = (err as any).code || ''
-        const status = err.response?.status
-        
-        const method = err.config?.method?.toUpperCase()
-        if (method && method !== 'GET') return false
-        if (status && status >= 500) return true
-        if (code === 'ECONNABORTED') return true
-        return axiosRetry.isNetworkError(err) || axiosRetry.isRetryableError(err)
+// React StrictMode replays mount effects in development. Coalesce identical in-flight reads.
+const originalGet = http.get.bind(http)
+const inFlightGets = new Map<string, Promise<AxiosResponse>>()
+http.get = ((url: string, config?: AxiosRequestConfig) => {
+    if (config?.signal || config?.cancelToken) return originalGet(url, config)
+
+    const requestConfig = { ...config, url, method: 'get' }
+    const key = `${http.getUri(requestConfig)}|${config?.responseType ?? ''}|${config?.showLoading ?? true}`
+    const existing = inFlightGets.get(key)
+    if (existing) return existing
+
+    const request = originalGet(url, config)
+    inFlightGets.set(key, request)
+    const release = () => {
+        if (inFlightGets.get(key) === request) inFlightGets.delete(key)
     }
-})
+    void request.then(release, release)
+    return request
+}) as AxiosInstance['get']
 
 http.interceptors.request.use((cfg: InternalAxiosRequestConfig) => {
     if (cfg.showLoading !== false) {
@@ -70,6 +84,12 @@ http.interceptors.response.use(
             active = Math.max(0, active - 1)
             notify()
         }
+        const method = res.config.method?.toUpperCase()
+        const responseData = res.data
+        if (method === 'GET' && responseData?.error === true) {
+            const message = responseData?.message || responseData?.data
+            showReadRetry(typeof message === 'string' ? message : 'Could not load this page data.')
+        }
         return res
     },
     err => {
@@ -83,6 +103,10 @@ http.interceptors.response.use(
             const status = err.response.status
             const responseData = err.response.data
             console.log({status})
+            if (cfg?.method?.toUpperCase() === 'GET' && status !== 401 && status !== 403 && status !== 405) {
+                const message = responseData?.message || responseData?.data
+                showReadRetry(typeof message === 'string' ? message : 'Could not load this page data.')
+            }
             if (status === 401 || status === 403 || status === 405) {
                 if (status === 403 && responseData?.code === 'ACCOUNT_SUSPENDED') {
                     console.log('Account is suspended:', responseData.data)
@@ -92,6 +116,8 @@ http.interceptors.response.use(
                     window.location.href = '/unauthorized'
                 }
             }
+        } else if (cfg?.method?.toUpperCase() === 'GET') {
+            showReadRetry('Could not reach the server to load this page data.')
         }
         return Promise.reject(err)
     }

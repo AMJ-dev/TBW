@@ -145,7 +145,7 @@ function Toggle({
   label: string;
 }) {
   return (
-    <button
+    <Button unstyled
       type="button"
       role="switch"
       aria-checked={enabled}
@@ -162,7 +162,7 @@ function Toggle({
           enabled ? "translate-x-5" : "translate-x-0.5"
         )}
       />
-    </button>
+    </Button>
   );
 }
 

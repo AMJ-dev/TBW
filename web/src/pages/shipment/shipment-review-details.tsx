@@ -1133,7 +1133,7 @@ export default function OperationsShipmentReviewPage() {
                 Shipment not found
               </h2>
               <p className="mt-1 text-sm text-ink-soft">
-                The shipment does not exist or is not visible to your role.
+                The shipment does not exist or is not available to your access group.
               </p>
             </div>
           </div>
@@ -1687,7 +1687,7 @@ export default function OperationsShipmentReviewPage() {
               icon={<Clock3 className="size-4" />}
               action={
                 activity.length > 0 ? (
-                  <button
+                  <Button unstyled
                     type="button"
                     onClick={() => setShowActivity((v) => !v)}
                     className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft hover:text-ink"
@@ -1699,7 +1699,7 @@ export default function OperationsShipmentReviewPage() {
                         showActivity && "rotate-180"
                       )}
                     />
-                  </button>
+                  </Button>
                 ) : undefined
               }
             >
@@ -2017,7 +2017,7 @@ export default function OperationsShipmentReviewPage() {
                 title="Review history"
                 icon={<User className="size-4" />}
                 action={
-                  <button
+                  <Button unstyled
                     type="button"
                     onClick={() => setShowHistory((v) => !v)}
                     className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft hover:text-ink"
@@ -2029,7 +2029,7 @@ export default function OperationsShipmentReviewPage() {
                         showHistory && "rotate-180"
                       )}
                     />
-                  </button>
+                  </Button>
                 }
               >
                 <AnimatePresence initial={false}>

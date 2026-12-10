@@ -1,17 +1,15 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
 	AlertTriangle,
 	Download,
 	Filter,
 	KeyRound,
-	Plus,
 	Search,
 	ShieldCheck,
 	UserCheck,
 	UserPlus,
 	Users,
-	X,
 } from "lucide-react";
 import { Link } from "@/components/router-link";
 import { AppShell, StatusBadge, statusTone, Metric } from "@/components/auth-shell";
@@ -23,11 +21,13 @@ interface UserRecord {
 	id: string;
 	name: string;
 	email: string;
-	role: string;
+	access: string;
 	organization: string;
+	accountType: "system" | "organisation";
 	status: string;
 	lastLogin: string;
 	twoFactor: boolean;
+	isAdmin: boolean;
 }
 
 interface ApiUser {
@@ -35,8 +35,9 @@ interface ApiUser {
 	full_name?: string;
 	name?: string;
 	email: string;
-	role?: string | { name?: string };
-	role_in_org?: string;
+	access_label?: string;
+	access_group_name?: string | null;
+	account_type?: "system" | "organisation";
 	organization?: string | { name?: string };
 	org_name?: string;
 	account_status?: string;
@@ -45,6 +46,8 @@ interface ApiUser {
 	mfa_enabled?: boolean;
 	two_factor_enabled?: boolean;
 	email_verified_at?: string | null;
+	is_organisation_admin?: boolean;
+	is_system_admin?: boolean;
 }
 
 interface UsersMetrics {
@@ -91,12 +94,7 @@ const extractUser = (raw: ApiUser): UserRecord => {
 		raw.email.split("@")[0] ||
 		"Unknown user";
 
-	const role =
-		typeof raw.role === "string"
-			? raw.role
-			: raw.role?.name?.trim() ||
-			  raw.role_in_org?.trim() ||
-			  "—";
+	const access = raw.access_label?.trim() || raw.access_group_name?.trim() || "No access group";
 
 	const organization =
 		typeof raw.organization === "string"
@@ -112,11 +110,13 @@ const extractUser = (raw: ApiUser): UserRecord => {
 		id: raw.id,
 		name,
 		email: raw.email,
-		role,
+		access,
 		organization,
+		accountType: raw.account_type ?? "organisation",
 		status,
 		lastLogin: formatLastLogin(raw.last_login_at ?? null),
 		twoFactor,
+		isAdmin: Boolean(raw.is_organisation_admin || raw.is_system_admin),
 	};
 };
 
@@ -127,13 +127,7 @@ export default function AdminUsersRoute() {
 	const [error, setError] = useState("");
 
 	const [searchQuery, setSearchQuery] = useState("");
-	const [roleFilter, setRoleFilter] = useState("ALL");
-	const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-
-	const [newName, setNewName] = useState("");
-	const [newEmail, setNewEmail] = useState("");
-	const [newRole, setNewRole] = useState("Consignee Agent");
-	const [newOrg, setNewOrg] = useState("");
+	const [accountFilter, setAccountFilter] = useState("ALL");
 
 	const fetchUsers = async () => {
 		setLoading(true);
@@ -196,51 +190,27 @@ export default function AdminUsersRoute() {
 				u.name.toLowerCase().includes(q) ||
 				u.email.toLowerCase().includes(q) ||
 				u.organization.toLowerCase().includes(q) ||
-				u.role.toLowerCase().includes(q);
+				u.access.toLowerCase().includes(q);
 
-			const matchRole =
-				roleFilter === "ALL"
+			const matchAccount =
+				accountFilter === "ALL"
 					? true
-					: u.role.toLowerCase().includes(roleFilter.toLowerCase());
+					: accountFilter === "ADMIN"
+					? u.isAdmin
+					: u.accountType === accountFilter.toLowerCase();
 
-			return matchQuery && matchRole;
+			return matchQuery && matchAccount;
 		});
-	}, [users, searchQuery, roleFilter]);
-
-	const handleAddUser = (e: FormEvent<HTMLFormElement>) => {
-		e.preventDefault();
-		if (!newName || !newEmail || !newOrg) {
-			toast.error("Please fill in all required fields.");
-			return;
-		}
-
-		const newUser: UserRecord = {
-			id: `usr-${users.length + 1}`,
-			name: newName,
-			email: newEmail,
-			role: newRole,
-			organization: newOrg,
-			status: "pending",
-			lastLogin: "Never",
-			twoFactor: false,
-		};
-
-		setUsers([newUser, ...users]);
-		setIsAddModalOpen(false);
-		setNewName("");
-		setNewEmail("");
-		setNewOrg("");
-		toast.success(`User ${newName} added to the directory.`);
-	};
+	}, [users, searchQuery, accountFilter]);
 
 	const handleExportUsers = () => {
 		const csv = [
-			["Name", "Email", "Role", "Organization", "Status", "Last Login", "2FA"].join(","),
+			["Name", "Email", "Access group", "Organization", "Status", "Last Login", "2FA"].join(","),
 			...users.map((u) =>
 				[
 					`"${u.name}"`,
 					u.email,
-					`"${u.role}"`,
+					`"${u.access}"`,
 					`"${u.organization}"`,
 					statusLabel[u.status] ?? u.status,
 					`"${u.lastLogin}"`,
@@ -256,7 +226,7 @@ export default function AdminUsersRoute() {
 		a.download = `TRINU-Users-${new Date().toISOString().slice(0, 10)}.csv`;
 		a.click();
 		URL.revokeObjectURL(url);
-		toast.success("User directory exported locally.");
+		toast.success("User directory exported.");
 	};
 
 	const activeCount =
@@ -341,7 +311,7 @@ export default function AdminUsersRoute() {
 						<Input
 							value={searchQuery}
 							onChange={(e) => setSearchQuery(e.target.value)}
-							placeholder="Search by name, email, organization, or role..."
+			placeholder="Search by name, email, organisation, or access group..."
 							className="h-10 border-line bg-sand pl-9 text-sm text-ink"
 						/>
 					</div>
@@ -350,18 +320,18 @@ export default function AdminUsersRoute() {
 						<span className="flex items-center gap-1 text-xs text-ink-soft">
 							<Filter className="size-3.5" /> Filter:
 						</span>
-						{["ALL", "Terminal", "Agent", "Consignee", "Finance"].map((cat) => (
-							<button
+						{[["ALL", "All accounts"], ["system", "Terminal staff"], ["organisation", "Organisation users"], ["ADMIN", "Administrators"]].map(([cat, label]) => (
+							<Button unstyled
 								key={cat}
-								onClick={() => setRoleFilter(cat)}
+								onClick={() => setAccountFilter(cat)}
 								className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-									roleFilter === cat
+									accountFilter === cat
 										? "bg-ink text-sand"
 										: "bg-sand text-ink-soft hover:bg-sand-2 hover:text-ink"
 								}`}
 							>
-								{cat}
-							</button>
+								{label}
+							</Button>
 						))}
 					</div>
 				</div>
@@ -404,7 +374,8 @@ export default function AdminUsersRoute() {
 							<thead>
 								<tr className="border-b border-line bg-sand/40 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
 									<th className="px-4 py-3 font-medium">User / Email</th>
-									<th className="px-4 py-3 font-medium">Role</th>
+										<th className="px-4 py-3 font-medium">Access group</th>
+										<th className="px-4 py-3 font-medium">Administrator</th>
 									<th className="px-4 py-3 font-medium">Organization</th>
 									<th className="px-4 py-3 font-medium">2FA</th>
 									<th className="px-4 py-3 font-medium">Last Login</th>
@@ -419,7 +390,8 @@ export default function AdminUsersRoute() {
 											<p className="font-semibold text-ink">{u.name}</p>
 											<p className="font-mono text-xs text-ink-soft">{u.email}</p>
 										</td>
-										<td className="px-4 py-3.5 text-xs text-ink">{u.role}</td>
+									<td className="px-4 py-3.5 text-xs text-ink">{u.access}</td>
+									<td className="px-4 py-3.5">{u.isAdmin ? <span className="rounded-full bg-orange/10 px-2.5 py-1 font-mono text-[10px] uppercase text-orange-deep">Admin</span> : <span className="text-xs text-ink-soft">—</span>}</td>
 										<td className="px-4 py-3.5 text-xs text-ink-soft">
 											{u.organization}
 										</td>
@@ -465,7 +437,7 @@ export default function AdminUsersRoute() {
 					<span>
 						Showing {filteredUsers.length} of {users.length} registered accounts
 					</span>
-					<span>Role-based access control</span>
+					<span>Access is managed through page-specific groups</span>
 				</div>
 			</section>
 		</AppShell>

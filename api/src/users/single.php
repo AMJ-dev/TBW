@@ -51,11 +51,12 @@
                 o.verification_status AS organisation_status,
                 o.rejection_reason AS organisation_rejection_reason,
                 o.verified_at AS organisation_verified_at,
-
-                r.id AS role_id,
-                r.role_key,
-                r.role_name,
-                r.scope AS role_scope
+                u.is_organisation_admin,
+                u.is_system_admin,
+                u.access_group_id,
+                u.access_control_enabled,
+                ag.name AS access_group_name,
+                om.job_title
 
             FROM users u
 
@@ -64,11 +65,11 @@
 
             LEFT JOIN organisation_members om
                 ON om.user_id = u.id
+                AND om.organisation_id = u.organisation_id
                 AND om.membership_status != 'revoked'
 
-            LEFT JOIN roles r
-                ON r.id = om.role_id
-                AND r.is_active = 1
+            LEFT JOIN access_groups ag
+                ON ag.id = u.access_group_id
 
             WHERE u.id = :id
 
@@ -156,6 +157,11 @@
             "phone" => $row["phone"],
             "pics" => $row["pics"],
             "account_type" => $row["account_type"],
+            "is_organisation_admin" => (bool)$row["is_organisation_admin"],
+            "is_system_admin" => (bool)$row["is_system_admin"],
+            "access_group_id" => $row["access_group_id"],
+            "access_group_name" => $row["access_group_name"],
+            "access_control_enabled" => (bool)$row["access_control_enabled"],
             "account_status" => $row["account_status"],
             "email_verified_at" => $row["email_verified_at"],
             "phone_verified_at" => $row["phone_verified_at"],
@@ -165,13 +171,10 @@
             "last_password_change_at" => $row["password_changed_at"],
             "created_at" => $row["created_at"],
             "updated_at" => $row["updated_at"],
-            "role" => [
-                "id" => $row["role_id"],
-                "key" => $row["role_key"],
-                "name" => $row["role_name"],
-                "scope" => $row["role_scope"]
-            ],
-            "role_in_org" => $row["role_name"],
+            "access_label" => $row["account_type"] === "system"
+                ? ((bool)$row["is_system_admin"] ? "System administrator" : ($row["access_group_name"] ?: "Terminal staff"))
+                : ((bool)$row["is_organisation_admin"] ? "Organisation administrator" : ($row["access_group_name"] ?: "Organisation user")),
+            "job_title" => $row["job_title"],
             "organization" => $organisation,
             "org_id" => $row["organisation_id"],
             "org_name" => $row["organisation_name"],

@@ -305,13 +305,13 @@ export default function GateDriverFormPage() {
 												/>
 											</label>
 											{licenceFile && (
-												<button
+												<Button unstyled
 													type="button"
 													onClick={() => setLicenceFile(null)}
 													className="ml-2 text-xs font-medium text-coral hover:underline"
 												>
 													Remove selection
-												</button>
+												</Button>
 											)}
 										</div>
 									</div>

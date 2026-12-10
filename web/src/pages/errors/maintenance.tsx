@@ -16,6 +16,7 @@ interface ScheduledMaintenance {
 	severity: NoticeSeverity;
 	scheduledStart: string | null;
 	durationMinutes: number;
+	maintenanceActive: boolean;
 }
 
 const defaultNotice: ScheduledMaintenance = {
@@ -24,6 +25,7 @@ const defaultNotice: ScheduledMaintenance = {
 	severity: "info",
 	scheduledStart: null,
 	durationMinutes: 60,
+	maintenanceActive: false,
 };
 
 const normaliseSeverity = (raw: any): NoticeSeverity => {
@@ -62,6 +64,7 @@ export default function ScheduledMaintenancePage() {
 					typeof scheduledStart === "string" && scheduledStart.length > 0
 						? scheduledStart
 						: null,
+				maintenanceActive: Boolean(payload.maintenance_active),
 				durationMinutes: Number(
 					payload.duration_minutes ??
 						payload.durationMinutes ??
@@ -209,7 +212,7 @@ export default function ScheduledMaintenancePage() {
 
 					<span className="inline-flex items-center gap-2 rounded-full border border-sky/20 bg-sky/10 px-3.5 py-2 text-xs font-semibold text-sky-deep sm:text-sm">
 						<CalendarClock size={15} />
-						Planned downtime
+						{notice.maintenanceActive ? "Maintenance in progress" : "Planned downtime"}
 					</span>
 				</header>
 
@@ -224,16 +227,16 @@ export default function ScheduledMaintenancePage() {
 						</p>
 
 						<h1 className="max-w-2xl font-display text-4xl font-bold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
-							Scheduled downtime.
+							{notice.maintenanceActive ? "We're carrying out maintenance." : "Scheduled downtime."}
 							<span className="mt-2 block text-orange">
 								Better service ahead.
 							</span>
 						</h1>
 
 						<p className="mt-6 max-w-xl text-base leading-8 text-ink-soft sm:text-lg">
-							We have planned a maintenance window to improve your
-							experience. Some services may be temporarily unavailable
-							during this period.
+							{notice.maintenanceActive
+								? "The platform is temporarily unavailable while our team completes scheduled maintenance."
+								: "We have planned a maintenance window to improve your experience. Some services may be temporarily unavailable during this period."}
 						</p>
 
 						<div className="mt-8 rounded-2xl border border-line bg-paper p-5 shadow-sm sm:p-6">
@@ -291,7 +294,9 @@ export default function ScheduledMaintenancePage() {
 								</div>
 
 								<span className="rounded-full border border-sky/25 bg-sky/15 px-3 py-1.5 text-xs font-medium text-sand">
-									{!startDate
+									{notice.maintenanceActive
+										? "Maintenance in progress"
+										: !startDate
 										? "Awaiting schedule"
 										: isUpcoming
 											? "Scheduled"
@@ -306,7 +311,9 @@ export default function ScheduledMaintenancePage() {
 							</h2>
 
 							<p className="mt-3 text-sm leading-7 text-sand/70">
-								{startDate
+								{notice.maintenanceActive && !startDate
+									? "Our team is working to restore service. Please check back soon."
+									: startDate
 									? "Here is the planned service window. Times are displayed in your browser's local timezone."
 									: "A maintenance window has not yet been scheduled. Check back soon."}
 							</p>
@@ -326,7 +333,7 @@ export default function ScheduledMaintenancePage() {
 											Scheduled date
 										</p>
 										<p className="mt-1 text-sm font-medium">
-											{startDate ? formatDate(startDate) : "Not yet scheduled"}
+										{notice.maintenanceActive && !startDate ? "In progress" : startDate ? formatDate(startDate) : "Not yet scheduled"}
 										</p>
 									</div>
 								</div>
@@ -340,7 +347,9 @@ export default function ScheduledMaintenancePage() {
 											Expected maintenance window
 										</p>
 										<p className="mt-1 text-sm font-medium">
-											{startDate && endDate
+											{notice.maintenanceActive && !startDate
+												? "Service restoration in progress"
+												: startDate && endDate
 												? `${formatTime(startDate)} – ${formatTime(endDate)}`
 												: "To be announced"}
 										</p>
@@ -352,7 +361,9 @@ export default function ScheduledMaintenancePage() {
 								<div className="flex items-center gap-3">
 									<span
 										className={`h-2.5 w-2.5 rounded-full ${
-											!startDate
+											notice.maintenanceActive
+												? "bg-orange"
+												: !startDate
 												? "bg-sand/40"
 												: isUpcoming
 													? "bg-sky"
@@ -362,7 +373,9 @@ export default function ScheduledMaintenancePage() {
 										}`}
 									/>
 									<span className="text-sm text-sand/80">
-										{!startDate
+										{notice.maintenanceActive
+											? "Maintenance is in progress. We will restore access as soon as service is ready."
+											: !startDate
 											? "No maintenance is currently scheduled."
 											: isUpcoming
 												? "We will begin at the scheduled time."

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -310,7 +311,7 @@ export default function GateAppointmentsPage() {
             </p>
           </div>
 
-          <button
+          <Button unstyled
             type="button"
             onClick={() => loadAppointments(true)}
             disabled={refreshing || loading}
@@ -321,7 +322,7 @@ export default function GateAppointmentsPage() {
               className={refreshing ? "animate-spin" : ""}
             />
             Refresh
-          </button>
+          </Button>
         </div>
 
         {error && appointments.length > 0 && (
@@ -339,7 +340,7 @@ export default function GateAppointmentsPage() {
               </div>
             </div>
 
-            <button
+            <Button unstyled
               type="button"
               onClick={() => loadAppointments(true)}
               disabled={refreshing}
@@ -350,7 +351,7 @@ export default function GateAppointmentsPage() {
                 className={refreshing ? "animate-spin" : ""}
               />
               Retry
-            </button>
+            </Button>
           </div>
         )}
 
@@ -377,7 +378,7 @@ export default function GateAppointmentsPage() {
               {error}
             </p>
 
-            <button
+            <Button unstyled
               type="button"
               onClick={() => loadAppointments()}
               disabled={loading}
@@ -385,7 +386,7 @@ export default function GateAppointmentsPage() {
             >
               <RotateCcw size={16} />
               Retry loading
-            </button>
+            </Button>
           </div>
         ) : (
           <>
@@ -447,13 +448,13 @@ export default function GateAppointmentsPage() {
                       />
 
                       {search && (
-                        <button
+                        <Button unstyled
                           type="button"
                           onClick={() => setSearch("")}
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
                         >
                           <X size={16} />
-                        </button>
+                        </Button>
                       )}
                     </div>
 
@@ -483,7 +484,7 @@ export default function GateAppointmentsPage() {
 
                 <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
                   {dateTabs.map((tab) => (
-                    <button
+                    <Button unstyled
                       key={tab.value}
                       type="button"
                       onClick={() => setDateFilter(tab.value)}
@@ -506,7 +507,7 @@ export default function GateAppointmentsPage() {
                           {statistics.upcoming}
                         </span>
                       )}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -530,13 +531,13 @@ export default function GateAppointmentsPage() {
                   {(search ||
                     statusFilter !== "ALL" ||
                     dateFilter !== "TODAY") && (
-                    <button
+                    <Button unstyled
                       type="button"
                       onClick={clearFilters}
                       className="mt-4 text-sm font-semibold text-primary hover:underline"
                     >
                       Clear filters
-                    </button>
+                    </Button>
                   )}
                 </div>
               ) : (
@@ -655,7 +656,7 @@ export default function GateAppointmentsPage() {
                               </td>
 
                               <td className="px-5 py-4 text-right">
-                                <button
+                                <Button unstyled
                                   type="button"
                                   onClick={() =>
                                     viewAppointment(appointment.id)
@@ -665,7 +666,7 @@ export default function GateAppointmentsPage() {
                                 >
                                   <Eye size={15} />
                                   View
-                                </button>
+                                </Button>
                               </td>
                             </tr>
                           );
@@ -760,7 +761,7 @@ export default function GateAppointmentsPage() {
                           </div>
 
                           <div className="mt-4 border-t border-border pt-3">
-                            <button
+                            <Button unstyled
                               type="button"
                               onClick={() =>
                                 viewAppointment(appointment.id)
@@ -769,7 +770,7 @@ export default function GateAppointmentsPage() {
                             >
                               <Eye size={16} />
                               View appointment
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       );

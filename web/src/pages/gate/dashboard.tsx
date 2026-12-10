@@ -1,248 +1,150 @@
-import { useState } from "react";
-import { toast } from "sonner";
-import { AlertTriangle, Boxes, Grid2X2, Warehouse, X } from "lucide-react";
-import { AppShell, StatusBadge, Metric } from "@/components/auth-shell";
+import { useCallback, useEffect, useState } from "react";
+import { Activity, AlertTriangle, Boxes, CalendarClock, ClipboardCheck, Download, Grid2X2, RefreshCw, Warehouse } from "lucide-react";
+import { Link } from "@/components/router-link";
+import { AppShell, Metric, StatusBadge, WorkspacePageHeader, statusTone } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
+import { http, type Resp } from "@/lib/httpClient";
 
-type SlotState = "occupied" | "reserved" | "hold" | "available";
-
-interface Slot {
-	name: string;
-	zone: string;
+type LocationRecord = {
+	id: string;
 	code: string;
-	state: SlotState;
-}
-
-const slots: Slot[] = [
-	// Yard A
-	{ name: "Yard A / A01", zone: "Yard A", code: "A01", state: "occupied" },
-	{ name: "Yard A / A02", zone: "Yard A", code: "A02", state: "occupied" },
-	{ name: "Yard A / A03", zone: "Yard A", code: "A03", state: "reserved" },
-	{ name: "Yard A / A04", zone: "Yard A", code: "A04", state: "occupied" },
-	// Yard B
-	{ name: "Yard B / B01", zone: "Yard B", code: "B01", state: "occupied" },
-	{ name: "Yard B / B02", zone: "Yard B", code: "B02", state: "occupied" },
-	{ name: "Yard B / B03", zone: "Yard B", code: "B03", state: "available" },
-	{ name: "Yard B / B04", zone: "Yard B", code: "B04", state: "reserved" },
-	// Bond WH
-	{ name: "Bond WH / Bay 1", zone: "Bond WH", code: "Bay 1", state: "occupied" },
-	{ name: "Bond WH / Bay 2", zone: "Bond WH", code: "Bay 2", state: "occupied" },
-	{ name: "Bond WH / Bay 3", zone: "Bond WH", code: "Bay 3", state: "hold" },
-	{ name: "Bond WH / Bay 4", zone: "Bond WH", code: "Bay 4", state: "available" },
-	// Yard C
-	{ name: "Yard C / C01", zone: "Yard C", code: "C01", state: "occupied" },
-	{ name: "Yard C / C02", zone: "Yard C", code: "C02", state: "occupied" },
-	{ name: "Yard C / C03", zone: "Yard C", code: "C03", state: "hold" },
-	{ name: "Yard C / C04", zone: "Yard C", code: "C04", state: "available" },
-	// Gate
-	{ name: "Gate / Lane 1", zone: "Gate", code: "Lane 1", state: "occupied" },
-	{ name: "Gate / Lane 2", zone: "Gate", code: "Lane 2", state: "available" },
-];
-
-const slotStyle: Record<SlotState, string> = {
-	occupied: "bg-orange/15 ring-orange/25",
-	reserved: "bg-amber/20 ring-amber/30",
-	hold: "bg-coral/15 ring-coral/25",
-	available: "bg-sand ring-line",
+	name: string;
+	kind: string;
+	capacity: number | null;
+	capacity_unit: string | null;
+	occupied_units: number;
+	available_units: number | null;
 };
 
-const slotLabel: Record<SlotState, string> = {
-	occupied: "Occupied",
-	reserved: "Reserved",
-	hold: "Hold",
-	available: "Available",
+type ActivityRecord = {
+	id: string;
+	category: string;
+	action: string;
+	entity_type: string | null;
+	entity_reference: string | null;
+	description: string | null;
+	created_at: string;
+	actor: string | null;
+};
+
+type GateDashboardData = {
+	generated_at: string;
+	metrics: {
+		cargo_in_terminal: number;
+		yard_containers: number;
+		warehouse_containers: number;
+		active_holds: number;
+		today_gate_appointments: number;
+		open_examinations: number;
+	};
+	locations: LocationRecord[];
+	recent_events: ActivityRecord[];
+};
+
+const formatDate = (value: string) => {
+	const date = new Date(value.includes("T") ? value : value.replace(" ", "T"));
+	return Number.isNaN(date.getTime()) ? value : date.toLocaleString("en-NG", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+};
+
+const exportLocations = (locations: LocationRecord[]) => {
+	if (!locations.length) return;
+	const columns = ["Location", "Code", "Kind", "Capacity", "Capacity unit", "Occupied units", "Available units"];
+	const rows = locations.map((location) => [location.name, location.code, location.kind, location.capacity, location.capacity_unit, location.occupied_units, location.available_units]);
+	const csv = [columns, ...rows].map((row) => row.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+	const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+	const anchor = document.createElement("a");
+	anchor.href = url;
+	anchor.download = `trinu-terminal-locations-${new Date().toLocaleDateString("en-CA")}.csv`;
+	document.body.appendChild(anchor);
+	anchor.click();
+	anchor.remove();
+	window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 export default function GateDashboardRoute() {
-	const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
+	const [data, setData] = useState<GateDashboardData | null>(null);
+	const [selectedLocation, setSelectedLocation] = useState<LocationRecord | null>(null);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState("");
+
+	const load = useCallback(async () => {
+		setLoading(true);
+		setError("");
+		try {
+			const response = await http.get("/operations/dashboard/");
+			const result = response.data as Resp;
+			if (result.error || !result.code) {
+				throw new Error(typeof result.message === "string" ? result.message : "Could not load terminal operations data.");
+			}
+			setData(result.code as GateDashboardData);
+		} catch (reason) {
+			setData(null);
+			setError(reason instanceof Error ? reason.message : "Could not load terminal operations data.");
+		} finally {
+			setLoading(false);
+		}
+	}, []);
+
+	useEffect(() => { void load(); }, [load]);
 
 	return (
-		<AppShell title="Ground Map" eyebrow="Yard · Warehouse · Gate">
-			<div className="flex flex-wrap items-end justify-between gap-4">
-				<div>
-					<p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft">
-						Abuja Flagship Facility · Live overview
-					</p>
-					<h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-						A secure control tower over a moving terminal.
-					</h2>
-					<p className="mt-2 max-w-2xl text-sm leading-6 text-ink-soft">
-						Bonded terminal overview · 09 Sep 2026 · Operational state is simulated
-						locally.
-					</p>
-				</div>
-				<Button
-					className="bg-orange text-white hover:bg-orange-deep"
-					onClick={() => toast.success("Operations report exported locally.")}
-				>
-					Export report
-				</Button>
+		<AppShell title="Gate Dashboard" eyebrow="Yard · Warehouse · Gate">
+			<WorkspacePageHeader
+				eyebrow="Gate operations · Live overview"
+				title="Terminal footprint & gate readiness"
+				detail="Live cargo, location capacity, gate appointment, and examination totals from the operations ledger."
+				meta={data?.generated_at ? <>Updated {formatDate(data.generated_at)}</> : undefined}
+				actions={<>
+					<Button variant="outline" className="border-line bg-paper text-ink" onClick={() => exportLocations(data?.locations ?? [])} disabled={!data?.locations.length}><Download className="size-4" /> Export locations</Button>
+					<Button variant="outline" className="border-line bg-paper text-ink" onClick={() => void load()} disabled={loading} aria-label="Refresh gate dashboard"><RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /></Button>
+				</>}
+			/>
+
+			{error && <div role="alert" className="rounded-lg border border-coral/30 bg-coral/5 p-4 text-sm text-coral">{error}</div>}
+
+			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+				<Metric label="Cargo in Terminal" value={loading ? "…" : (data?.metrics.cargo_in_terminal ?? 0).toLocaleString()} detail="Received, not gated out" tone="info" icon={Boxes} />
+				<Metric label="Containers in Yard" value={loading ? "…" : (data?.metrics.yard_containers ?? 0).toLocaleString()} detail="In active yard locations" icon={Grid2X2} />
+				<Metric label="Warehouse Containers" value={loading ? "…" : (data?.metrics.warehouse_containers ?? 0).toLocaleString()} detail="In active warehouse locations" icon={Warehouse} />
+				<Metric label="Active Holds" value={loading ? "…" : (data?.metrics.active_holds ?? 0).toLocaleString()} detail="Containers with an unreleased hold" tone={(data?.metrics.active_holds ?? 0) ? "critical" : "success"} icon={AlertTriangle} />
+				<Metric label="Today's Gate Appointments" value={loading ? "…" : (data?.metrics.today_gate_appointments ?? 0).toLocaleString()} detail="Confirmed, arrived, or in terminal" tone="info" icon={CalendarClock} />
+				<Metric label="Open Examinations" value={loading ? "…" : (data?.metrics.open_examinations ?? 0).toLocaleString()} detail="Awaiting completion or review" tone="warning" icon={ClipboardCheck} />
 			</div>
 
-			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-				<Metric
-					label="Cargo in terminal"
-					value="1,284"
-					detail="+38 vs yesterday"
-					tone="success"
-					icon={Boxes}
-				/>
-				<Metric
-					label="Containers in yard"
-					value="942"
-					detail="Yard A · B · C"
-					icon={Grid2X2}
-				/>
-				<Metric
-					label="Warehouse occupancy"
-					value="78%"
-					detail="22% available capacity"
-					tone="warning"
-					icon={Warehouse}
-				/>
-				<Metric
-					label="Active holds"
-					value="26"
-					detail="4 need attention"
-					tone="critical"
-					icon={AlertTriangle}
-				/>
-			</div>
-
-			<section className="rounded-xl bg-paper p-4 ring-1 ring-line">
-				<div className="mb-4 flex items-center justify-between gap-3">
-					<h3 className="font-display text-sm font-bold tracking-tight text-ink">
-						Yard & warehouse footprint
-					</h3>
-					<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-						Yard A · B · C · Bond WH · Gate
-					</span>
-				</div>
-
-				<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-					{slots.map((slot) => (
-						<button
-							key={slot.name}
-							type="button"
-							onClick={() => setSelectedSlot(slot)}
-							className={`min-h-20 rounded-md p-3 text-left text-xs ring-1 transition-transform hover:-translate-y-0.5 ${slotStyle[slot.state]}`}
-						>
-							<span className="font-mono text-[10px] text-ink-soft">{slot.zone}</span>
-							<span className="mt-2 block font-semibold text-ink">{slot.code}</span>
-						</button>
-					))}
-				</div>
-
-				<div className="mt-4 flex flex-wrap gap-4 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
-					<Legend color="bg-orange/70" label="Occupied" />
-					<Legend color="bg-amber/70" label="Reserved" />
-					<Legend color="bg-coral/70" label="Hold" />
-					<Legend color="bg-sand ring-line" label="Available" />
-				</div>
-			</section>
-
-			{selectedSlot && (
-				<SlotDialog slot={selectedSlot} onClose={() => setSelectedSlot(null)} />
-			)}
-		</AppShell>
-	);
-}
-
-function Legend({ color, label }: { color: string; label: string }) {
-	return (
-		<span className="flex items-center gap-1.5">
-			<span className={`size-2 rounded-[2px] ring-1 ${color}`} />
-			{label}
-		</span>
-	);
-}
-
-function SlotDialog({ slot, onClose }: { slot: Slot; onClose: () => void }) {
-	const isOccupied = slot.state === "occupied";
-	const isHold = slot.state === "hold";
-
-	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center bg-ink/20 px-4"
-			onMouseDown={(event) => event.currentTarget === event.target && onClose()}
-		>
-			<div className="w-full max-w-sm rounded-xl bg-paper p-5 shadow-2xl ring-1 ring-line">
-				<div className="flex items-center justify-between">
-					<div>
-						<p className="font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">
-							Position selected
-						</p>
-						<h2 className="mt-1 font-display text-xl font-bold text-ink">{slot.name}</h2>
+			<div className="grid gap-6 xl:grid-cols-12">
+				<section className="rounded-xl bg-paper p-5 ring-1 ring-line xl:col-span-7">
+					<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+						<div><h3 className="font-display text-base font-bold text-ink">Active yard & warehouse locations</h3><p className="mt-1 text-xs text-ink-soft">Occupied and available capacity from registered terminal locations.</p></div>
+						<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">{data?.locations.length ?? 0} locations</span>
 					</div>
-					<Button
-						variant="ghost"
-						size="icon"
-						onClick={onClose}
-						aria-label="Close slot details"
-					>
-						<X />
-					</Button>
-				</div>
+					{loading ? <p className="py-10 text-center text-sm text-ink-soft">Loading terminal locations…</p> : data?.locations.length ? (
+						<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+							{data.locations.map((location) => {
+								const occupancy = location.capacity && location.capacity > 0 ? Math.min(100, location.occupied_units / location.capacity * 100) : null;
+								return (
+									<Button unstyled key={location.id} type="button" onClick={() => setSelectedLocation(location)} aria-pressed={selectedLocation?.id === location.id} className={`rounded-lg p-3 text-left ring-1 transition hover:ring-orange/50 ${selectedLocation?.id === location.id ? "bg-orange/5 ring-orange/40" : "bg-sand/50 ring-line"}`}>
+										<div className="flex items-start justify-between gap-2"><div><p className="font-mono text-[10px] uppercase text-ink-soft">{location.kind.replaceAll("_", " ")}</p><p className="mt-1 font-semibold text-ink">{location.name}</p></div><span className="rounded bg-paper px-2 py-1 font-mono text-[10px] text-ink-soft">{location.code}</span></div>
+										<div className="mt-3 flex items-center justify-between text-[11px]"><span className="text-ink-soft">Occupied</span><span className="font-mono font-semibold text-ink">{location.occupied_units.toLocaleString()}{location.capacity_unit ? ` ${location.capacity_unit}` : ""}</span></div>
+										{occupancy !== null && <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-paper"><div className="h-full rounded-full bg-orange" style={{ width: `${occupancy}%` }} /></div>}
+										<p className="mt-1 text-right font-mono text-[10px] text-ink-soft">{location.capacity === null ? "Capacity not set" : `${location.occupied_units.toLocaleString()} / ${location.capacity.toLocaleString()} ${location.capacity_unit ?? "units"}`}</p>
+									</Button>
+								);
+							})}
+						</div>
+					) : <p className="rounded-lg bg-sand/50 px-4 py-10 text-center text-sm text-ink-soft">No active terminal locations are configured.</p>}
+					{selectedLocation && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-sand/50 p-4"><div><p className="font-semibold text-ink">{selectedLocation.name} · {selectedLocation.code}</p><p className="mt-1 text-xs text-ink-soft">{selectedLocation.available_units === null ? "Available capacity is not configured." : `${selectedLocation.available_units.toLocaleString()} ${selectedLocation.capacity_unit ?? "units"} available.`}</p></div><StatusBadge label={selectedLocation.kind.replaceAll("_", " ")} tone="info" /></div>}
+				</section>
 
-				<div className="mt-5 space-y-3 rounded-lg bg-sand p-4 text-sm ring-1 ring-line">
-					<p className="flex justify-between">
-						<span className="text-ink-soft">Status</span>
-						<StatusBadge
-							label={slotLabel[slot.state]}
-							tone={
-								isOccupied
-									? "success"
-									: isHold
-									? "critical"
-									: slot.state === "reserved"
-									? "warning"
-									: "neutral"
-							}
-						/>
-					</p>
-					{isOccupied && (
-						<>
-							<p className="flex justify-between">
-								<span className="text-ink-soft">Container</span>
-								<span className="font-mono text-ink">TRIU1234564</span>
-							</p>
-							<p className="flex justify-between">
-								<span className="text-ink-soft">Dwell</span>
-								<span className="text-ink">3 days</span>
-							</p>
-						</>
-					)}
-					{isHold && (
-						<p className="text-[12px] leading-5 text-ink-soft">
-							Position is under hold. Contact operations to review the exception.
-						</p>
-					)}
-					{slot.state === "reserved" && (
-						<p className="text-[12px] leading-5 text-ink-soft">
-							Reserved for scheduled movement. No action required at this time.
-						</p>
-					)}
-					{slot.state === "available" && (
-						<p className="text-[12px] leading-5 text-ink-soft">
-							Position is available for allocation.
-						</p>
-					)}
-				</div>
-
-				<Button
-					className="mt-5 w-full bg-orange text-white hover:bg-orange-deep"
-					onClick={() => {
-						toast.success(
-							isOccupied
-								? "Cargo workspace opened."
-								: "Position action recorded locally."
-						);
-						onClose();
-					}}
-				>
-					{isOccupied ? "Open cargo workspace" : "Record position action"}
-				</Button>
+				<section className="rounded-xl bg-paper p-5 ring-1 ring-line xl:col-span-5">
+					<div className="flex items-center justify-between border-b border-line pb-4"><div><h3 className="font-display text-base font-bold text-ink">Recent terminal activity</h3><p className="text-xs text-ink-soft">Latest operational activity log entries</p></div><Activity className="size-4 text-orange-deep" /></div>
+					{loading ? <p className="py-8 text-center text-sm text-ink-soft">Loading activity…</p> : data?.recent_events.length ? (
+						<div className="divide-y divide-line">
+							{data.recent_events.map((event) => <article key={event.id} className="py-3"><div className="flex items-start justify-between gap-2"><p className="text-xs font-semibold text-ink">{event.description || `${event.category} · ${event.action.replaceAll("_", " ")}`}</p><StatusBadge label={event.category} tone={statusTone(event.category)} /></div><p className="mt-1 text-[11px] text-ink-soft">{[event.entity_type, event.entity_reference, event.actor].filter(Boolean).join(" · ") || event.action.replaceAll("_", " ")}</p><time className="mt-1 block font-mono text-[10px] text-ink-soft">{formatDate(event.created_at)}</time></article>)}
+						</div>
+					) : <p className="py-8 text-center text-sm text-ink-soft">No terminal activity has been recorded.</p>}
+					<div className="mt-4 border-t border-line pt-4"><Link to="/reports/operations" className="text-xs font-semibold text-orange-deep hover:underline">Open gate movement register →</Link></div>
+				</section>
 			</div>
-		</div>
+		</AppShell>
 	);
 }

@@ -1,0 +1,3 @@
+/database/backups/
+/api/uploads/payment-proofs/*
+!/api/uploads/payment-proofs/.htaccess

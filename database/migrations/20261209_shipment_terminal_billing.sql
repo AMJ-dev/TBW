@@ -1,0 +1,57 @@
+CREATE TABLE IF NOT EXISTS `finance_charge_rules` (
+  `id` char(36) NOT NULL,
+  `charge_key` varchar(80) NOT NULL,
+  `charge_name` varchar(160) NOT NULL,
+  `category` enum('IMPORT','EXPORT','TRANSFER') NOT NULL,
+  `unit_basis` enum('PER_CONTAINER','PER_BILL_OF_LADING') NOT NULL,
+  `container_size` varchar(20) NOT NULL DEFAULT 'ALL',
+  `amount` decimal(18,2) NOT NULL DEFAULT 0.00,
+  `currency` char(3) NOT NULL DEFAULT 'NGN',
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_finance_charge_rule_key_size` (`charge_key`,`container_size`),
+  KEY `idx_finance_charge_rule_active_category` (`is_active`,`category`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO `finance_charge_rules` (`id`,`charge_key`,`charge_name`,`category`,`unit_basis`,`container_size`,`amount`,`currency`,`is_active`) VALUES
+('b8da0001-7d09-4f00-9000-000000000001','transfer_to_bonded_terminal','Transfer to bonded terminal / transshipment','TRANSFER','PER_CONTAINER','ALL',300000.00,'NGN',1),
+('b8da0001-7d09-4f00-9000-000000000002','import_thc','Terminal Handling Charge (THC)','IMPORT','PER_CONTAINER','20FT',204000.00,'NGN',1),
+('b8da0001-7d09-4f00-9000-000000000003','import_thc','Terminal Handling Charge (THC)','IMPORT','PER_CONTAINER','40FT',306300.00,'NGN',1),
+('b8da0001-7d09-4f00-9000-000000000004','import_terminal_delivery','Terminal Delivery Charge','IMPORT','PER_CONTAINER','20FT',14100.00,'NGN',1),
+('b8da0001-7d09-4f00-9000-000000000005','import_terminal_delivery','Terminal Delivery Charge','IMPORT','PER_CONTAINER','40FT',18000.00,'NGN',1),
+('b8da0001-7d09-4f00-9000-000000000006','import_terminal_documentation','Terminal Documentation','IMPORT','PER_BILL_OF_LADING','ALL',33000.00,'NGN',1),
+('b8da0001-7d09-4f00-9000-000000000007','import_customs_examination','Customs Examination - physical/scanning','IMPORT','PER_CONTAINER','20FT',71400.00,'NGN',1),
+('b8da0001-7d09-4f00-9000-000000000008','import_customs_examination','Customs Examination - physical/scanning','IMPORT','PER_CONTAINER','40FT',104700.00,'NGN',1),
+('b8da0001-7d09-4f00-9000-000000000009','import_customs_fast_track','Customs Fast Track','IMPORT','PER_CONTAINER','20FT',23700.00,'NGN',1),
+('b8da0001-7d09-4f00-9000-000000000010','import_customs_fast_track','Customs Fast Track','IMPORT','PER_CONTAINER','40FT',34500.00,'NGN',1),
+('b8da0001-7d09-4f00-9000-000000000011','export_thc','Terminal Handling Charge (THC)','EXPORT','PER_CONTAINER','20FT',103350.00,'NGN',1),
+('b8da0001-7d09-4f00-9000-000000000012','export_thc','Terminal Handling Charge (THC)','EXPORT','PER_CONTAINER','40FT',154950.00,'NGN',1),
+('b8da0001-7d09-4f00-9000-000000000013','export_documentation','Documentation','EXPORT','PER_BILL_OF_LADING','ALL',33000.00,'NGN',1);
+
+CREATE TABLE IF NOT EXISTS `finance_invoice_items` (
+  `id` char(36) NOT NULL,
+  `invoice_id` char(36) NOT NULL,
+  `shipment_id` char(36) NOT NULL,
+  `container_id` char(36) DEFAULT NULL,
+  `charge_key` varchar(80) NOT NULL,
+  `charge_name` varchar(160) NOT NULL,
+  `category` enum('IMPORT','EXPORT','TRANSFER') NOT NULL,
+  `unit_basis` enum('PER_CONTAINER','PER_BILL_OF_LADING') NOT NULL,
+  `container_size` varchar(20) NOT NULL DEFAULT 'ALL',
+  `unit_quantity` decimal(12,2) NOT NULL DEFAULT 1.00,
+  `unit_rate` decimal(18,2) NOT NULL,
+  `amount` decimal(18,2) NOT NULL,
+  `shipment_reference` varchar(40) DEFAULT NULL,
+  `bill_of_lading` varchar(150) DEFAULT NULL,
+  `container_no` varchar(50) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_finance_invoice_items_invoice` (`invoice_id`),
+  KEY `idx_finance_invoice_items_shipment_charge` (`shipment_id`,`charge_key`),
+  KEY `idx_finance_invoice_items_container` (`container_id`),
+  CONSTRAINT `fk_finance_invoice_item_invoice` FOREIGN KEY (`invoice_id`) REFERENCES `finance_invoices` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_finance_invoice_item_shipment` FOREIGN KEY (`shipment_id`) REFERENCES `portal_shipments` (`id`),
+  CONSTRAINT `fk_finance_invoice_item_container` FOREIGN KEY (`container_id`) REFERENCES `portal_shipment_containers` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

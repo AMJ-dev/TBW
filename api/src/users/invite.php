@@ -5,7 +5,7 @@
     $fullName = trim($_POST["full_name"] ?? "");
     $email = strtolower(trim($_POST["email"] ?? ""));
     $phone = trim($_POST["phone"] ?? "");
-    $roleId = trim($_POST["role_id"] ?? "");
+    $requestedSystemAdmin = filter_var($_POST["is_system_admin"] ?? false, FILTER_VALIDATE_BOOLEAN);
     $organisationId = trim($_POST["organisation_id"] ?? "");
     $jobTitle = trim($_POST["job_title"] ?? "");
 
@@ -18,12 +18,18 @@
         exit;
     }
 
-    if ($fullName === "" || $email === "" || $phone === "" || $roleId === "") {
+    if ($fullName === "" || $email === "" || $phone === "") {
         echo json_encode([
             "error" => true,
-            "data" => "Full name, email, phone and role are required",
+            "data" => "Full name, email and phone are required",
             "code" => null
         ]);
+        exit;
+    }
+
+    $actorIsSystemAdmin = ($my_details->account_type ?? "") === "system" && (bool)($my_details->is_system_admin ?? false);
+    if (($accountType === "system" && !$actorIsSystemAdmin) || ($requestedSystemAdmin && !$actorIsSystemAdmin)) {
+        echo json_encode(["error" => true, "data" => "Only a Trinu administrator can invite terminal staff or appoint another administrator.", "code" => null]);
         exit;
     }
 
@@ -48,57 +54,12 @@
     try {
         $conn->beginTransaction();
 
-        $stmt = $conn->prepare("
-            SELECT
-                id,
-                role_key,
-                role_name,
-                scope,
-                is_active
-            FROM roles
-            WHERE id = :id
-            LIMIT 1
-        ");
-
-        $stmt->execute([
-            ":id" => $roleId
-        ]);
-
-        $role = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$role) {
-            $conn->rollBack();
-            echo json_encode([
-                "error" => true,
-                "data" => "Role not found",
-                "code" => null
-            ]);
-            exit;
-        }
-
-        if (!(bool)$role["is_active"]) {
-            $conn->rollBack();
-            echo json_encode([
-                "error" => true,
-                "data" => "Selected role is not active",
-                "code" => null
-            ]);
-            exit;
-        }
-
-        if ($role["scope"] !== $accountType) {
-            $conn->rollBack();
-            echo json_encode([
-                "error" => true,
-                "data" => "Selected role does not match the account type",
-                "code" => null
-            ]);
-            exit;
-        }
         if ($accountType === "system") {
             $get_org = $conn->prepare("SELECT id FROM organisations WHERE organisation_type = :organisation_type");
             $get_org->execute([":organisation_type" => 'terminal']);
-            $organisationId = $get_org->fetch(PDO::FETCH_ASSOC)['id'];
+            $terminalOrganisation = $get_org->fetch(PDO::FETCH_ASSOC);
+            if (!$terminalOrganisation) throw new RuntimeException("Terminal organisation is not configured.");
+            $organisationId = $terminalOrganisation["id"];
         }
         if ($accountType === "organisation") {
             $stmt = $conn->prepare("
@@ -135,6 +96,7 @@
                 phone,
                 account_status,
                 account_type,
+                is_organisation_admin,
                 organisation_id
             FROM users
             WHERE email = :email
@@ -170,6 +132,11 @@
         }
 
         if ($existingUser) {
+            if ($existingUser["account_type"] === "organisation" && !empty($existingUser["is_organisation_admin"])) {
+                $conn->rollBack();
+                echo json_encode(["error" => true, "data" => "Organisation administrators cannot be invited as regular users.", "code" => null]);
+                exit;
+            }
             if ($existingUser["account_status"] === "pending_approval") {
                 $stmt = $conn->prepare("
                     SELECT id
@@ -214,6 +181,8 @@
                     phone = :phone,
                     account_type = :account_type,
                     organisation_id = :organisation_id,
+                    is_system_admin = :is_system_admin,
+                    access_control_enabled = 1,
                     account_status = 'pending_approval',
                     updated_at = NOW()
                 WHERE id = :id
@@ -224,6 +193,7 @@
                 ":phone" => $phone,
                 ":account_type" => $accountType,
                 ":organisation_id" => $organisationId,
+                ":is_system_admin" => $accountType === "system" && $requestedSystemAdmin ? 1 : 0,
                 ":id" => $userId
             ]);
         } else {
@@ -234,7 +204,9 @@
                     id,
                     organisation_id,
                     account_type,
-                    system_role_id,
+                    is_system_admin,
+                    is_organisation_admin,
+                    access_control_enabled,
                     full_name,
                     email,
                     phone,
@@ -246,7 +218,9 @@
                     :id,
                     :organisation_id,
                     :account_type,
-                    :system_role_id,
+                    :is_system_admin,
+                    0,
+                    1,
                     :full_name,
                     :email,
                     :phone,
@@ -261,7 +235,7 @@
                 ":id" => $userId,
                 ":organisation_id" => $organisationId,
                 ":account_type" => $accountType,
-                ":system_role_id" => $accountType === "system" ? $roleId : null,
+                ":is_system_admin" => $accountType === "system" && $requestedSystemAdmin ? 1 : 0,
                 ":full_name" => $fullName,
                 ":email" => $email,
                 ":phone" => $phone
@@ -288,7 +262,6 @@
                 $stmt = $conn->prepare("
                     UPDATE organisation_members
                     SET
-                        role_id = :role_id,
                         job_title = :job_title,
                         membership_status = 'pending',
                         invited_by = :invited_by,
@@ -297,7 +270,6 @@
                 ");
 
                 $stmt->execute([
-                    ":role_id" => $roleId,
                     ":job_title" => $jobTitle !== "" ? $jobTitle : null,
                     ":invited_by" => $my_details->id,
                     ":id" => $member["id"]
@@ -308,7 +280,6 @@
                         id,
                         organisation_id,
                         user_id,
-                        role_id,
                         job_title,
                         membership_status,
                         invited_by
@@ -316,7 +287,6 @@
                         :id,
                         :organisation_id,
                         :user_id,
-                        :role_id,
                         :job_title,
                         'pending',
                         :invited_by
@@ -327,7 +297,6 @@
                     ":id" => generateId(),
                     ":organisation_id" => $organisationId,
                     ":user_id" => $userId,
-                    ":role_id" => $roleId,
                     ":job_title" => $jobTitle !== "" ? $jobTitle : null,
                     ":invited_by" => $my_details->id
                 ]);
@@ -401,10 +370,10 @@
                 <tr>
                     <td bgcolor='#FAF0E3' style='background-color:#FAF0E3;border:1px solid #E8D9C2;border-radius:12px;padding:20px;'>
                         <div style='font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#8C7C69;margin-bottom:8px;'>
-                            Assigned account role
+                            Account type
                         </div>
                         <div style='font-size:17px;font-weight:700;color:#2B2A28;'>
-                            " . htmlspecialchars($role["role_name"], ENT_QUOTES, "UTF-8") . "
+                            " . ($accountType === "system" ? "Terminal staff" : "Organisation user") . "
                         </div>
                     </td>
                 </tr>

@@ -1,432 +1,55 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@/components/router-link";
-import { toast } from "sonner";
-import {
-	AlertTriangle,
-	ArrowRight,
-	Boxes,
-	Grid2X2,
-	Warehouse,
-	X,
-} from "lucide-react";
-import { AppShell, StatusBadge, Metric, statusTone } from "@/components/auth-shell";
+import { AlertTriangle, ArrowRight, Boxes, CalendarDays, ClipboardCheck, Download, RefreshCw, Warehouse } from "lucide-react";
+import { AppShell, Metric, WorkspacePageHeader } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { notifications } from "@/data/mock";
+import { http, type Resp } from "@/lib/httpClient";
 
-type SlotState = "occupied" | "reserved" | "hold" | "available";
-
-interface Slot {
-	zone: string;
-	code: string;
-	state: SlotState;
-}
-
-const slots: Slot[] = [
-	{ zone: "Yard A", code: "A01", state: "occupied" },
-	{ zone: "Yard A", code: "A02", state: "occupied" },
-	{ zone: "Yard A", code: "A03", state: "reserved" },
-	{ zone: "Yard A", code: "A04", state: "occupied" },
-	{ zone: "Yard B", code: "B01", state: "occupied" },
-	{ zone: "Yard B", code: "B02", state: "occupied" },
-	{ zone: "Yard B", code: "B03", state: "available" },
-	{ zone: "Yard B", code: "B04", state: "reserved" },
-	{ zone: "Bond WH", code: "Bay 1", state: "occupied" },
-	{ zone: "Bond WH", code: "Bay 2", state: "occupied" },
-	{ zone: "Bond WH", code: "Bay 3", state: "hold" },
-	{ zone: "Yard C", code: "C01", state: "occupied" },
-	{ zone: "Yard C", code: "C02", state: "occupied" },
-	{ zone: "Yard C", code: "C03", state: "hold" },
-	{ zone: "Yard C", code: "C04", state: "available" },
-	{ zone: "Gate", code: "Lane 1", state: "occupied" },
-	{ zone: "Gate", code: "Lane 2", state: "available" },
-	{ zone: "Gate", code: "Lane 3", state: "reserved" },
-];
-
-const slotStyle: Record<SlotState, string> = {
-	occupied: "bg-orange/80 ring-orange/30",
-	reserved: "bg-amber/70 ring-amber/30",
-	hold: "bg-coral/70 ring-coral/30",
-	available: "bg-sand ring-line",
-};
-
-const slotLabel: Record<SlotState, string> = {
-	occupied: "Occupied",
-	reserved: "Reserved",
-	hold: "Hold",
-	available: "Available",
-};
+type Metrics = { cargo_in_terminal: number; yard_containers: number; warehouse_containers: number; active_holds: number; today_gate_appointments: number; open_examinations: number };
+type Location = { id: string; code: string; name: string; kind: string; capacity: number | null; capacity_unit: string; occupied_units: number; available_units: number | null };
+type Event = { id: string; category: string; action: string; entity_type?: string | null; entity_reference?: string | null; description?: string | null; created_at: string; actor?: string | null };
+type Dashboard = { generated_at: string; metrics: Metrics; locations: Location[]; recent_events: Event[] };
+const emptyMetrics: Metrics = { cargo_in_terminal: 0, yard_containers: 0, warehouse_containers: 0, active_holds: 0, today_gate_appointments: 0, open_examinations: 0 };
 
 export default function OperationsDashboardRoute() {
-	const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
+	const [data, setData] = useState<Dashboard | null>(null);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState("");
+	const [kind, setKind] = useState("ALL");
 
-	return (
-		<AppShell title="Ground Map" eyebrow="Yard · Warehouse · Gate">
-			<PageIntro
-				eyebrow="Abuja Flagship Facility"
-				title="A secure control tower over a moving terminal."
-				detail="Bonded terminal overview · 09 Sep 2026 · Operational state is simulated locally."
-				actions={
-					<Button
-						className="bg-orange text-white hover:bg-orange-deep"
-						onClick={() => toast.success("Operations report exported locally.")}
-					>
-						Export report
-					</Button>
-				}
-			/>
+	const load = async () => {
+		setLoading(true); setError("");
+		try {
+			const response = await http.get("/operations/dashboard/");
+			const payload = response.data as Resp;
+			if (payload.error) throw new Error(typeof payload.data === "string" ? payload.data : "Could not load the operations summary.");
+			const dashboard = payload.code as Dashboard;
+			if (!dashboard || !dashboard.metrics || !Array.isArray(dashboard.locations)) throw new Error("The operations service returned an invalid response.");
+			setData(dashboard);
+		} catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load the operations summary."); }
+		finally { setLoading(false); }
+	};
+	useEffect(() => { void load(); }, []);
 
-			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-				<Metric
-					label="Cargo in terminal"
-					value="1,284"
-					detail="+38 vs yesterday"
-					tone="success"
-					icon={Boxes}
-				/>
-				<Metric
-					label="Containers in yard"
-					value="942"
-					detail="Yard A · B · C"
-					icon={Grid2X2}
-				/>
-				<Metric
-					label="Warehouse occupancy"
-					value="78%"
-					detail="22% available capacity"
-					tone="warning"
-					icon={Warehouse}
-				/>
-				<Metric
-					label="Active holds"
-					value="26"
-					detail="4 need attention"
-					tone="critical"
-					icon={AlertTriangle}
-				/>
-			</div>
+	const locations = useMemo(() => data?.locations.filter((location) => kind === "ALL" || location.kind === kind) ?? [], [data, kind]);
+	const metrics = data?.metrics ?? emptyMetrics;
+	const exportCsv = () => {
+		const csvRows = [["Code", "Location", "Type", "Occupied", "Capacity", "Unit"], ...locations.map((location) => [location.code, location.name, location.kind, location.occupied_units, location.capacity ?? "", location.capacity_unit])];
+		const csv = csvRows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\r\n");
+		const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "trinu-terminal-locations.csv"; anchor.click(); URL.revokeObjectURL(url);
+	};
 
-			<div className="grid gap-5 xl:grid-cols-12">
-				<section className="rounded-xl bg-paper p-4 ring-1 ring-line xl:col-span-7">
-					<SectionHeader
-						title="Yard & warehouse footprint"
-						detail="Yard A · B · C · Bond WH · Gate"
-					/>
-					<div className="relative overflow-hidden rounded-lg bg-sand-2 p-4 ring-1 ring-line">
-						<div
-							className="absolute inset-0 opacity-40"
-							style={{
-								backgroundImage:
-									"linear-gradient(to right, var(--color-ink) 1px, transparent 1px), linear-gradient(to bottom, var(--color-ink) 1px, transparent 1px)",
-								backgroundSize: "28px 28px",
-							}}
-						/>
-						<div className="relative grid grid-cols-3 gap-5 sm:grid-cols-5">
-							{["Yard A", "Yard B", "Bond WH", "Yard C", "Gate"].map((zone) => {
-								const zoneSlots = slots.filter((s) => s.zone === zone);
-								return (
-									<div key={zone}>
-										<p className="mb-2 font-mono text-[9px] uppercase tracking-[0.14em] text-ink-soft">
-											{zone}
-										</p>
-										<div className="grid grid-cols-3 gap-1.5">
-											{zoneSlots.map((slot) => (
-												<button
-													aria-label={`${slot.zone} ${slot.code} — ${slotLabel[slot.state]}`}
-													key={`${slot.zone}-${slot.code}`}
-													onClick={() => setSelectedSlot(slot)}
-													className={cn(
-														"size-8 rounded-[3px] ring-1 ring-line transition-transform hover:scale-110",
-														slotStyle[slot.state]
-													)}
-													title={`${slot.code} · ${slotLabel[slot.state]}`}
-												/>
-											))}
-										</div>
-									</div>
-								);
-							})}
-						</div>
-						<div className="relative mt-5 flex flex-wrap gap-4 font-mono text-[9px] uppercase tracking-[0.14em] text-ink-soft">
-							<Legend color="bg-orange/80" label="Occupied" />
-							<Legend color="bg-amber/70" label="Reserved" />
-							<Legend color="bg-coral/70" label="Hold" />
-							<Legend color="bg-sand" label="Available" />
-						</div>
-					</div>
-				</section>
-
-				<section className="rounded-xl bg-slate p-5 text-sand ring-1 ring-slate xl:col-span-5">
-					<div className="flex items-center justify-between">
-						<div>
-							<p className="font-mono text-[10px] uppercase tracking-[0.18em] text-sand/50">
-								Cargo unit
-							</p>
-							<p className="mt-1 font-display text-lg font-bold text-sand">
-								TRN-IMP-002481
-							</p>
-						</div>
-						<StatusBadge label="Stored" tone="success" />
-					</div>
-					<div className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-sand/5 p-3 ring-1 ring-sand/10">
-						{[
-							["Container", "TRIU1234564"],
-							["Bill of lading", "TRN-BL-2026-008721"],
-							["Consignee", "Atlantic Trade Nigeria Ltd"],
-							["Last updated", "09 Sep · 14:22"],
-						].map(([label, value]) => (
-							<div key={label}>
-								<p className="font-mono text-[9px] uppercase tracking-[0.14em] text-sand/45">
-									{label}
-								</p>
-								<p className="mt-1 truncate text-[12px] font-medium text-sand">{value}</p>
-							</div>
-						))}
-					</div>
-					<div className="mt-5 space-y-3">
-						{[
-							[
-								"Positioned in bonded storage",
-								"07 Sep · Receiving Bay 2",
-								"success",
-							],
-							["Documentation review started", "08 Sep · Docs Desk", "warning"],
-							[
-								"Examination coordination",
-								"Competent-authority outcome pending",
-								"neutral",
-							],
-							["Release & gate-out", "Pending terminal obligations", "neutral"],
-						].map(([label, detail, tone]) => (
-							<div className="flex gap-3" key={label}>
-								<span
-									className={cn(
-										"mt-1 size-3.5 shrink-0 rounded-full border-2",
-										tone === "success"
-											? "border-teal"
-											: tone === "warning"
-											? "border-orange"
-											: "border-sand/30"
-									)}
-								/>
-								<div>
-									<p className="text-[13px] font-medium text-sand">{label}</p>
-									<p className="font-mono text-[10px] text-sand/45">{detail}</p>
-								</div>
-							</div>
-						))}
-					</div>
-					<Link to="/portal/cargo/$id" params={{ id: "2481" }}>
-						<Button className="mt-5 w-full bg-orange text-white hover:bg-carmine">
-							Open workspace <ArrowRight />
-						</Button>
-					</Link>
-				</section>
-			</div>
-
-			<div className="grid gap-5 xl:grid-cols-[1.35fr_.65fr]">
-				<section className="overflow-hidden rounded-xl bg-paper ring-1 ring-line">
-					<SectionHeader title="Recent activity" detail="Latest events" />
-					<div className="divide-y divide-line">
-						{notifications.map((item) => (
-							<div key={item.title} className="flex items-center gap-3 px-5 py-3">
-								<span
-									className={cn(
-										"size-1.5 shrink-0 rounded-full",
-										item.tone === "critical"
-											? "bg-coral"
-											: item.tone === "warning"
-											? "bg-orange"
-											: "bg-teal"
-									)}
-								/>
-								<div className="min-w-0 flex-1">
-									<p className="truncate text-[13px] font-medium text-ink">
-										{item.title} ·{" "}
-										<span className="font-mono text-ink-soft">{item.detail}</span>
-									</p>
-									<p className="font-mono text-[10px] text-ink-soft">{item.time}</p>
-								</div>
-								<StatusBadge label={item.category} tone={item.tone} />
-							</div>
-						))}
-					</div>
-				</section>
-
-				<section className="rounded-xl bg-paper p-5 ring-1 ring-line">
-					<SectionHeader title="Operational health" detail="Snapshot" />
-					{[
-						["Gate", "98%", "success"],
-						["Yard", "92%", "success"],
-						["Warehouse", "78%", "warning"],
-						["Documentation", "84%", "success"],
-						["Finance", "71%", "warning"],
-					].map(([label, value, tone]) => (
-						<div className="mt-4" key={label}>
-							<div className="flex justify-between text-[12px]">
-								<span className="text-ink">{label}</span>
-								<span className="font-mono text-ink-soft">{value}</span>
-							</div>
-							<div className="mt-1.5 h-1.5 rounded-full bg-sand-2">
-								<div
-									className={cn(
-										"h-full rounded-full",
-										tone === "warning" ? "bg-orange" : "bg-teal",
-										value === "98%"
-											? "w-[98%]"
-											: value === "92%"
-											? "w-[92%]"
-											: value === "78%"
-											? "w-[78%]"
-											: value === "84%"
-											? "w-[84%]"
-											: "w-[71%]"
-									)}
-								/>
-							</div>
-						</div>
-					))}
-				</section>
-			</div>
-
-			{selectedSlot && (
-				<SlotDialog slot={selectedSlot} onClose={() => setSelectedSlot(null)} />
-			)}
-		</AppShell>
-	);
-}
-
-export { OperationsDashboardRoute as OperationsDashboard };
-
-function SlotDialog({ slot, onClose }: { slot: Slot; onClose: () => void }) {
-	const isOccupied = slot.state === "occupied";
-	const isHold = slot.state === "hold";
-
-	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center bg-ink/20 px-4"
-			onMouseDown={(event) => {
-				if (event.currentTarget === event.target) onClose();
-			}}
-		>
-			<div className="w-full max-w-sm rounded-xl bg-paper p-5 shadow-2xl ring-1 ring-line">
-				<div className="flex items-center justify-between">
-					<div>
-						<p className="font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">
-							Position selected
-						</p>
-						<h2 className="mt-1 font-display text-xl font-bold text-ink">
-							{slot.zone} · {slot.code}
-						</h2>
-					</div>
-					<Button
-						variant="ghost"
-						size="icon"
-						className="min-h-10 min-w-10"
-						onClick={onClose}
-						aria-label="Close slot details"
-					>
-						<X />
-					</Button>
-				</div>
-				<div className="mt-5 space-y-3 rounded-lg bg-sand p-4 text-sm ring-1 ring-line">
-					<p className="flex justify-between">
-						<span className="text-ink-soft">Status</span>
-						<StatusBadge label={slotLabel[slot.state]} tone={statusTone(slotLabel[slot.state])} />
-					</p>
-					{isOccupied && (
-						<>
-							<p className="flex justify-between">
-								<span className="text-ink-soft">Container</span>
-								<span className="font-mono text-ink">TRIU1234564</span>
-							</p>
-							<p className="flex justify-between">
-								<span className="text-ink-soft">Dwell</span>
-								<span className="text-ink">3 days</span>
-							</p>
-							<p className="flex justify-between">
-								<span className="text-ink-soft">Weight</span>
-								<span className="text-ink">18,420 kg</span>
-							</p>
-						</>
-					)}
-					{isHold && (
-						<p className="text-[12px] leading-5 text-ink-soft">
-							Position is under hold. Contact operations to review the exception.
-						</p>
-					)}
-					{slot.state === "reserved" && (
-						<p className="text-[12px] leading-5 text-ink-soft">
-							Reserved for scheduled movement. No action required at this time.
-						</p>
-					)}
-					{slot.state === "available" && (
-						<p className="text-[12px] leading-5 text-ink-soft">
-							Position is available for allocation.
-						</p>
-					)}
-				</div>
-				<Button
-					className="mt-5 w-full bg-orange text-white hover:bg-orange-deep"
-					onClick={() => {
-						toast.success(
-							isOccupied
-								? "Cargo workspace opened."
-								: "Position action recorded locally."
-						);
-						onClose();
-					}}
-				>
-					{isOccupied ? "Open cargo workspace" : "Record position action"}
-				</Button>
-			</div>
+	return <AppShell title="Operations control tower" eyebrow="Live terminal operations">
+		<WorkspacePageHeader eyebrow="Terminal operations · Control tower" title="Live terminal control tower" detail="Current counts and recent events from shipment, inventory, gate, examination, and location records." meta={data?.generated_at ? <>Updated {new Date(data.generated_at).toLocaleString()}</> : undefined} actions={<>
+			<Button variant="outline" onClick={exportCsv} disabled={!locations.length} className="border-line bg-paper text-ink"><Download className="size-4" /> Export locations</Button>
+			<Button onClick={() => void load()} disabled={loading} className="bg-orange text-white hover:bg-orange-deep"><RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /> Refresh</Button>
+		</>} />
+		{error && <div role="alert" className="rounded-lg border border-coral/30 bg-coral/5 p-4 text-sm text-coral">{error}</div>}
+		<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><Metric label="Containers in terminal" value={loading ? "—" : String(metrics.cargo_in_terminal)} detail="Received and not gated out" tone="success" icon={Boxes} /><Metric label="Yard positions" value={loading ? "—" : String(metrics.yard_containers)} detail="Containers in active yard locations" icon={Boxes} /><Metric label="Warehouse positions" value={loading ? "—" : String(metrics.warehouse_containers)} detail="Containers in active warehouse locations" icon={Warehouse} /><Metric label="Containers on hold" value={loading ? "—" : String(metrics.active_holds)} detail="Blocked by active hold records" tone="critical" icon={AlertTriangle} /><Metric label="Gate appointments today" value={loading ? "—" : String(metrics.today_gate_appointments)} detail="Confirmed, arrived, or in terminal" icon={CalendarDays} /><Metric label="Open examinations" value={loading ? "—" : String(metrics.open_examinations)} detail="Scheduled or awaiting completion" tone="warning" icon={ClipboardCheck} /></div>
+		<div className="grid gap-5 xl:grid-cols-[1.2fr_.8fr]">
+			<section className="rounded-xl bg-paper ring-1 ring-line"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-5"><div><h3 className="font-display text-lg font-bold text-ink">Terminal locations</h3><p className="mt-1 text-sm text-ink-soft">Occupancy from current container assignments and configured TEU capacity.</p></div><select value={kind} onChange={(event) => setKind(event.target.value)} className="h-9 rounded-md border border-line bg-sand px-3 text-xs text-ink"><option value="ALL">All location types</option><option value="YARD">Yard</option><option value="WAREHOUSE">Warehouse</option><option value="RECEIVING">Receiving</option><option value="EXAMINATION_BAY">Examination bay</option></select></div><div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b border-line bg-sand/40 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft"><th className="px-4 py-3">Code / location</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Occupied</th><th className="px-4 py-3">Capacity</th><th className="px-4 py-3">Available</th></tr></thead><tbody className="divide-y divide-line">{locations.map((location) => <tr key={location.id} className="hover:bg-sand/60"><td className="px-4 py-3"><p className="font-mono text-xs font-semibold text-orange-deep">{location.code}</p><p className="mt-1 text-xs text-ink-soft">{location.name}</p></td><td className="px-4 py-3 text-xs text-ink-soft">{location.kind.replaceAll("_", " ")}</td><td className="px-4 py-3 font-mono text-xs text-ink">{location.occupied_units} {location.capacity_unit}</td><td className="px-4 py-3 font-mono text-xs text-ink">{location.capacity ?? "Not configured"}</td><td className="px-4 py-3 font-mono text-xs text-ink-soft">{location.available_units ?? "—"}</td></tr>)}</tbody></table></div>{loading && <div className="p-8 text-center text-sm text-ink-soft">Loading terminal locations…</div>}{!loading && !locations.length && <div className="p-8 text-center text-sm text-ink-soft">No active locations match this type.</div>}<div className="border-t border-line px-4 py-3 font-mono text-[10px] text-ink-soft">{locations.length} configured active locations</div></section>
+			<section className="rounded-xl bg-paper ring-1 ring-line"><div className="border-b border-line p-5"><h3 className="font-display text-lg font-bold text-ink">Recent operational events</h3><p className="mt-1 text-sm text-ink-soft">Latest changes recorded in the audit stream.</p></div><div className="divide-y divide-line">{data?.recent_events.map((event) => <article key={event.id} className="px-5 py-4"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-orange-deep">{event.category} · {event.action.replaceAll("_", " ")}</p><time className="font-mono text-[10px] text-ink-soft">{new Date(event.created_at).toLocaleString()}</time></div><p className="mt-2 text-sm font-medium text-ink">{event.description || `${event.entity_type || "Record"} ${event.entity_reference || "updated"}`}</p><p className="mt-1 text-xs text-ink-soft">{event.actor || "System"}{event.entity_reference ? ` · ${event.entity_reference}` : ""}</p></article>)}{!loading && !data?.recent_events.length && <div className="p-8 text-center text-sm text-ink-soft">No recent operational audit events.</div>}{loading && <div className="p-8 text-center text-sm text-ink-soft">Loading recent events…</div>}</div><div className="border-t border-line p-4"><Link to="/admin/audit" className="inline-flex items-center gap-2 text-sm font-medium text-orange-deep">Open audit log <ArrowRight className="size-4" /></Link></div></section>
 		</div>
-	);
-}
-
-function PageIntro({
-	eyebrow,
-	title,
-	detail,
-	actions,
-}: {
-	eyebrow: string;
-	title: string;
-	detail: string;
-	actions?: ReactNode;
-}) {
-	return (
-		<div className="flex flex-wrap items-end justify-between gap-4">
-			<div>
-				<p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft">
-					{eyebrow}
-				</p>
-				<h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-					{title}
-				</h2>
-				<p className="mt-2 max-w-2xl text-sm leading-6 text-ink-soft">{detail}</p>
-			</div>
-			{actions}
-		</div>
-	);
-}
-
-function SectionHeader({ title, detail }: { title: string; detail: string }) {
-	return (
-		<div className="mb-4 flex items-center justify-between gap-3">
-			<h3 className="font-display text-sm font-bold tracking-tight text-ink">{title}</h3>
-			<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-				{detail}
-			</span>
-		</div>
-	);
-}
-
-function Legend({ color, label }: { color: string; label: string }) {
-	return (
-		<span className="flex items-center gap-1.5">
-			<span className={cn("size-2 rounded-[2px] ring-1 ring-line", color)} />
-			{label}
-		</span>
-	);
+		<section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Manifest intake", "/operations/manifests"], ["Receiving", "/operations/receiving"], ["Inventory", "/operations/inventory"], ["Appointments", "/appointments/gate/all"], ["Yard", "/operations/yard"], ["Warehouse", "/operations/warehouse"], ["Examinations", "/operations/examinations"], ["Holds & exceptions", "/operations/holds"]].map(([label, href]) => <Link key={href} to={href} className="flex items-center justify-between rounded-xl bg-paper p-4 text-sm font-semibold text-ink ring-1 ring-line transition-colors hover:bg-sand">{label}<ArrowRight className="size-4 text-orange" /></Link>)}</section>
+	</AppShell>;
 }

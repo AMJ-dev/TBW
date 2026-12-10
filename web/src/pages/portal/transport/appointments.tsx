@@ -413,7 +413,7 @@ export default function GateAppointmentsRoute() {
 							"Missed",
 							"Cancelled",
 						].map((status) => (
-							<button
+							<Button unstyled
 								key={status}
 								type="button"
 								onClick={() => setStatusFilter(status)}
@@ -424,7 +424,7 @@ export default function GateAppointmentsRoute() {
 								}`}
 							>
 								{status === "ALL" ? "All" : status}
-							</button>
+							</Button>
 						))}
 					</div>
 				</div>

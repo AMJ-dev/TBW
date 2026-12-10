@@ -74,9 +74,9 @@ const sections = [
 		id: "documents-and-verification",
 		title: "7. Documents and verification",
 		body: [
-			"Terminal-issued documents are generated from controlled TRÏNŪ records and include a unique reference, an issue timestamp, an issuing officer, and a verification code. Public verification is designed to return safe authenticity data only.",
-			"If a document is altered, revoked, or no longer matches the controlled TRÏNŪ record, verification will fail. You must not present, rely on, or circulate a document that does not verify against the controlled record.",
-			"If you believe a document has been tampered with or was issued in error, contact us immediately.",
+			"The public verification service checks TRÏNŪ gate-pass references against the current terminal record and returns limited authenticity and appointment information. It does not disclose driver, vehicle, organisation, or cargo details.",
+			"A matching reference confirms that a gate-pass record exists and shows its recorded status. It does not authorize entry or cargo release, and gate staff must complete the applicable operational checks.",
+			"If the pass status does not match the printed slip, or you believe a pass was changed or issued in error, contact us before relying on it.",
 		],
 	},
 	{

@@ -980,7 +980,7 @@ function RuleRow({
 				</div>
 			</div>
 
-			<button
+			<Button unstyled
 				type="button"
 				role="switch"
 				aria-checked={on}
@@ -997,7 +997,7 @@ function RuleRow({
 						on ? "translate-x-5" : "translate-x-0.5"
 					)}
 				/>
-			</button>
+			</Button>
 		</div>
 	);
 }

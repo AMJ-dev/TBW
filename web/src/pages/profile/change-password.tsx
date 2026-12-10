@@ -165,14 +165,14 @@ export default function ChangePasswordPage() {
 										onChange={(e) => setNewPassword(e.target.value)}
 										className="h-11 border-line bg-sand pl-9 pr-10 text-ink"
 									/>
-									<button
+									<Button unstyled
 										type="button"
 										onClick={() => setShowPasswords((v) => !v)}
 										aria-label={showPasswords ? "Hide passwords" : "Show passwords"}
 										className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-ink-soft transition-colors hover:bg-sand-2 hover:text-orange"
 									>
 										{showPasswords ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-									</button>
+									</Button>
 								</div>
 							</label>
 

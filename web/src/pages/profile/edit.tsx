@@ -35,6 +35,9 @@ type ProfileData = {
 	phone?: string;
 	pics?: string;
 	account_type?: string;
+	is_organisation_admin?: boolean;
+	is_system_admin?: boolean;
+	access_group_name?: string | null;
 	role_in_org?: string;
 	organisation_name?: string;
 	organisation_type?: string;
@@ -46,7 +49,7 @@ type ProfileData = {
 
 export default function EditProfilePage() {
 	const navigate = useNavigate();
-	const { my_details, role } = useContext(UserContext);
+	const { my_details } = useContext(UserContext);
 	const deviceInfo = useDeviceInfo();
 
 	const [profile, setProfile] = useState<ProfileData | null>(my_details ?? null);
@@ -376,14 +379,14 @@ export default function EditProfilePage() {
 										</label>
 
 										{(avatarPreview || (original.pics && !removeAvatar)) && (
-											<button
+											<Button unstyled
 												type="button"
 												onClick={handleRemoveAvatar}
 												className="inline-flex items-center gap-2 rounded-md border border-line bg-paper px-3.5 py-2 text-[12px] font-semibold text-carmine transition-colors hover:bg-carmine/10"
 											>
 												<Trash2 className="size-3.5" />
 												Remove
-											</button>
+											</Button>
 										)}
 									</div>
 								</div>
@@ -479,9 +482,9 @@ export default function EditProfilePage() {
 										</dd>
 									</div>
 									<div className="flex items-center justify-between gap-2">
-										<dt>Role</dt>
+										<dt>Access group</dt>
 										<dd className="text-right font-medium text-ink">
-											{role?.name ?? "—"}
+											{profile?.is_system_admin ? "Trinu Administrator" : profile?.is_organisation_admin ? "Organisation Administrator" : profile?.access_group_name ?? "No access group assigned"}
 										</dd>
 									</div>
 								</dl>
@@ -489,7 +492,7 @@ export default function EditProfilePage() {
 						</div>
 
 						<div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
-							<button
+							<Button unstyled
 								type="button"
 								onClick={handleDiscard}
 								disabled={!isDirty || submitting}
@@ -502,7 +505,7 @@ export default function EditProfilePage() {
 							>
 								<X className="size-3.5" />
 								Discard changes
-							</button>
+							</Button>
 							<Button
 								type="submit"
 								disabled={!canSubmit || uploadingAvatar}

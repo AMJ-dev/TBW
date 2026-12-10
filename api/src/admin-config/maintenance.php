@@ -1,6 +1,7 @@
  
 <?php
-    require_once dirname(__DIR__, 2) . "/include/verify-user.php";
+    require_once dirname(__DIR__) . "/finance/common.php";
+    finance_require_system_admin();
 
     try {
         $q = $conn->query("

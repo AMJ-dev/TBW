@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import {
 	useCallback,
 	useEffect,
@@ -339,7 +340,7 @@ function ContainerSelector({
 							/>
 						</div>
 
-						<button
+						<Button unstyled
 							type="button"
 							onClick={() => void handleSearch()}
 							disabled={searching || !query.trim()}
@@ -351,7 +352,7 @@ function ContainerSelector({
 								<Search size={15} />
 							)}
 							Search
-						</button>
+						</Button>
 					</form>
 				</div>
 			</div>
@@ -368,13 +369,13 @@ function ContainerSelector({
 							<p className="text-xs font-semibold text-ink">
 								Search results
 							</p>
-							<button
+							<Button unstyled
 								type="button"
 								onClick={() => setOpen(false)}
 								className="cursor-pointer rounded-md p-1 text-ink-soft hover:bg-sand"
 							>
 								<X size={15} />
-							</button>
+							</Button>
 						</div>
 
 						{searching ? (
@@ -385,7 +386,7 @@ function ContainerSelector({
 						) : results.length ? (
 							<div className="max-h-72 divide-y divide-line overflow-y-auto">
 								{results.map((item) => (
-									<button
+									<Button unstyled
 										key={item.id}
 										type="button"
 										onClick={() => {
@@ -419,7 +420,7 @@ function ContainerSelector({
 										<span className="shrink-0 rounded-full bg-sand px-2 py-1 text-[9px] font-semibold text-ink-soft">
 											{item.status.replaceAll("_", " ") || "Unknown"}
 										</span>
-									</button>
+									</Button>
 								))}
 							</div>
 						) : hasSearched ? (
@@ -449,7 +450,7 @@ function ContainerSelector({
 							</div>
 						</div>
 
-						<button
+						<Button unstyled
 							type="button"
 							onClick={() => {
 								onSelect(null);
@@ -460,7 +461,7 @@ function ContainerSelector({
 							className="cursor-pointer rounded-lg p-1.5 text-ink-soft hover:bg-sand hover:text-ink"
 						>
 							<X size={16} />
-						</button>
+						</Button>
 					</div>
 
 					<div className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
@@ -837,7 +838,7 @@ export default function ScheduleExaminationPage() {
 									<Field label="Examination type" required>
 										<div className="grid gap-3 sm:grid-cols-2">
 											{examinationTypes.map((type) => (
-												<button
+												<Button unstyled
 													key={type.value}
 													type="button"
 													onClick={() => setExaminationType(type.value)}
@@ -864,7 +865,7 @@ export default function ScheduleExaminationPage() {
 													<p className="mt-2 text-[11px] leading-5 text-ink-soft">
 														{type.description}
 													</p>
-												</button>
+												</Button>
 											))}
 										</div>
 									</Field>
@@ -890,13 +891,13 @@ export default function ScheduleExaminationPage() {
 											))}
 										</select>
 										{!loadingLocations && !locations.length && (
-											<button
+											<Button unstyled
 												type="button"
 												onClick={() => void fetchLocations()}
 												className="mt-2 cursor-pointer text-xs font-semibold text-orange hover:text-orange-deep"
 											>
 												Retry loading locations
-											</button>
+											</Button>
 										)}
 									</Field>
 
@@ -921,13 +922,13 @@ export default function ScheduleExaminationPage() {
 											))}
 										</select>
 										{!loadingOfficers && !officers.length && (
-											<button
+											<Button unstyled
 												type="button"
 												onClick={() => void fetchOfficers()}
 												className="mt-2 cursor-pointer text-xs font-semibold text-orange hover:text-orange-deep"
 											>
 												Retry loading officers
-											</button>
+											</Button>
 										)}
 									</Field>
 								</div>
@@ -1144,7 +1145,7 @@ export default function ScheduleExaminationPage() {
 							Cancel
 						</Link>
 
-						<button
+						<Button unstyled
 							type="submit"
 							disabled={
 								saving ||
@@ -1162,7 +1163,7 @@ export default function ScheduleExaminationPage() {
 							)}
 							{saving ? "Saving examination..." : "Schedule examination"}
 							<ArrowRight size={15} />
-						</button>
+						</Button>
 					</div>
 				</form>
 			</div>

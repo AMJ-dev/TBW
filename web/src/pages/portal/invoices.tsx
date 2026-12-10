@@ -1,568 +1,161 @@
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  Clock3,
-  CreditCard,
-  Download,
-  Eye,
-  FileCheck2,
-  FileText,
-  Filter,
-  Plus,
-  Receipt,
-  Search,
-  Wallet,
-  X,
-} from "lucide-react";
-import { AppShell, StatusBadge, statusTone, Metric } from "@/components/auth-shell";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowRight, Download, Eye, FileCheck2, RefreshCw, Search } from "lucide-react";
+import { Link } from "@/components/router-link";
+import { AppShell, Metric, StatusBadge, WorkspacePageHeader, statusTone } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { format_currency } from "@/lib/functions";
+import { http, type Resp } from "@/lib/httpClient";
+import { toast } from "sonner";
 
-interface CustomerInvoice {
-  id: string;
-  number: string;
-  blNumber: string;
-  containerNo: string;
-  amount: number;
-  dueDate: string;
-  issueDate: string;
-  status: "Paid" | "Overdue" | "Issued" | "Pending";
-  category: "Demurrage" | "Handling & Receiving" | "Storage" | "Customs Bay Positioning";
-  breakdown: { item: string; rate: number; qty: number; total: number }[];
-}
+type CustomerInvoice = {
+	id: string;
+	invoice_number: string;
+	category: string;
+	description: string | null;
+	amount: number;
+	paid_amount: number;
+	balance: number;
+	currency: string;
+	issued_at: string;
+	due_at: string;
+	display_status: string;
+	items?: {
+		charge_name: string;
+		container_size: string;
+		unit_quantity: number;
+		unit_rate: number;
+		amount: number;
+		shipment_reference: string | null;
+		bill_of_lading: string | null;
+		container_no: string | null;
+	}[];
+};
 
-const initialInvoices: CustomerInvoice[] = [
-  {
-    id: "cinv-1",
-    number: "TRN-INV-2026-0814",
-    blNumber: "MEDU8821941",
-    containerNo: "MSCU7123984",
-    amount: 1850000,
-    dueDate: "26 Sep 2026",
-    issueDate: "19 Sep 2026",
-    status: "Issued",
-    category: "Handling & Receiving",
-    breakdown: [
-      { item: "Terminal Receiving & Discharge (40ft)", rate: 950000, qty: 1, total: 950000 },
-      { item: "Yard Handling & Stacking Surcharge", rate: 450000, qty: 1, total: 450000 },
-      { item: "Gate Out Documentation & E-Pass", rate: 250000, qty: 1, total: 250000 },
-      { item: "VAT (7.5%) & NPA Regulatory Levy", rate: 200000, qty: 1, total: 200000 },
-    ],
-  },
-  {
-    id: "cinv-2",
-    number: "TRN-INV-2026-0809",
-    blNumber: "CMAC7201948",
-    containerNo: "CMAU9012445",
-    amount: 2450000,
-    dueDate: "22 Sep 2026",
-    issueDate: "10 Sep 2026",
-    status: "Overdue",
-    category: "Demurrage",
-    breakdown: [
-      { item: "Demurrage Tier 2 (Day 8 to 14)", rate: 350000, qty: 4, total: 1400000 },
-      { item: "Bonded Storage Demurrage Extension", rate: 850000, qty: 1, total: 850000 },
-      { item: "Administrative Late Clearance Surcharge", rate: 200000, qty: 1, total: 200000 },
-    ],
-  },
-  {
-    id: "cinv-3",
-    number: "TRN-INV-2026-0792",
-    blNumber: "MAE4419203",
-    containerNo: "MRKU5124018",
-    amount: 980000,
-    dueDate: "18 Sep 2026",
-    issueDate: "04 Sep 2026",
-    status: "Paid",
-    category: "Customs Bay Positioning",
-    breakdown: [
-      { item: "Examination Bay Transfer & Stacker Shift", rate: 680000, qty: 1, total: 680000 },
-      { item: "Customs Inspection Escort & Sealing", rate: 300000, qty: 1, total: 300000 },
-    ],
-  },
-  {
-    id: "cinv-4",
-    number: "TRN-INV-2026-0775",
-    blNumber: "HLCU3391024",
-    containerNo: "HLCU4091283",
-    amount: 1420000,
-    dueDate: "28 Sep 2026",
-    issueDate: "21 Sep 2026",
-    status: "Pending",
-    category: "Storage",
-    breakdown: [
-      { item: "Bonded Yard Storage (Days 1-7 Grace)", rate: 120000, qty: 7, total: 840000 },
-      { item: "Reefer Power Plug-In & Monitoring (24h)", rate: 290000, qty: 2, total: 580000 },
-    ],
-  },
-  {
-    id: "cinv-5",
-    number: "TRN-INV-2026-0761",
-    blNumber: "COSU6629101",
-    containerNo: "COSU1084729",
-    amount: 3100000,
-    dueDate: "14 Sep 2026",
-    issueDate: "01 Sep 2026",
-    status: "Paid",
-    category: "Handling & Receiving",
-    breakdown: [
-      { item: "Terminal Receiving & Discharge (40ft High Cube)", rate: 1200000, qty: 2, total: 2400000 },
-      { item: "Specialized Forklift Devanning Service", rate: 700000, qty: 1, total: 700000 },
-    ],
-  },
-];
+type PortalFinancePayload = { invoices?: CustomerInvoice[] };
+type OverstayShipment = {
+	shipment_id: string;
+	shipment_reference: string | null;
+	bill_of_lading: string | null;
+	charge_count: number;
+	amount_outstanding: number;
+	currency: string;
+};
+const money = (amount: number, currency = "NGN") => new Intl.NumberFormat("en-NG", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
+const date = (value: string) => {
+	const parsed = new Date(value.includes("T") ? value : value.replace(" ", "T"));
+	return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" });
+};
 
 export default function PortalInvoicesRoute() {
-  const [invoices, setInvoices] = useState<CustomerInvoice[]>(initialInvoices);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [selectedInvoice, setSelectedInvoice] = useState<CustomerInvoice | null>(null);
-  const [payingInvoice, setPayingInvoice] = useState<CustomerInvoice | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<"remita" | "nibss" | "credit">("remita");
-  const [remitaRRR, setRemitaRRR] = useState("");
+	const [invoices, setInvoices] = useState<CustomerInvoice[]>([]);
+	const [overstayShipments, setOverstayShipments] = useState<OverstayShipment[]>([]);
+	const [overstayError, setOverstayError] = useState("");
+	const [creatingOverstayInvoice, setCreatingOverstayInvoice] = useState("");
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState("");
+	const [search, setSearch] = useState("");
+	const [statusFilter, setStatusFilter] = useState("ALL");
+	const [selectedInvoice, setSelectedInvoice] = useState<CustomerInvoice | null>(null);
 
-  const filteredInvoices = useMemo(() => {
-    return invoices.filter((inv) => {
-      const matchesSearch =
-        inv.number.toLowerCase().includes(search.toLowerCase()) ||
-        inv.blNumber.toLowerCase().includes(search.toLowerCase()) ||
-        inv.containerNo.toLowerCase().includes(search.toLowerCase()) ||
-        inv.category.toLowerCase().includes(search.toLowerCase());
+	const load = useCallback(async () => {
+		setLoading(true);
+		setError("");
+		try {
+			const response = await http.get("/portal/finance/");
+			const result = response.data as Resp;
+			if (result.error) throw new Error(typeof result.message === "string" ? result.message : "Could not load your invoices.");
+			const payload = (result.code ?? {}) as PortalFinancePayload;
+			setInvoices(Array.isArray(payload.invoices) ? payload.invoices : []);
+			try {
+				const overstayResponse = await http.get("/portal/finance/overstay/");
+				const overstayResult = overstayResponse.data as Resp;
+				if (overstayResult.error) throw new Error(typeof overstayResult.message === "string" ? overstayResult.message : "Could not load overstay charges.");
+				const overstayPayload = (overstayResult.code ?? {}) as { shipments?: OverstayShipment[] };
+				setOverstayShipments(Array.isArray(overstayPayload.shipments) ? overstayPayload.shipments : []);
+				setOverstayError("");
+			} catch (reason) {
+				setOverstayShipments([]);
+				setOverstayError(reason instanceof Error ? reason.message : "Could not load overstay charges.");
+			}
+		} catch (reason) {
+			setInvoices([]);
+			setError(reason instanceof Error ? reason.message : "Could not load your invoices.");
+		} finally { setLoading(false); }
+	}, []);
 
-      const matchesStatus =
-        statusFilter === "ALL" || inv.status.toUpperCase() === statusFilter.toUpperCase();
+	useEffect(() => { void load(); }, [load]);
 
-      return matchesSearch && matchesStatus;
-    });
-  }, [invoices, search, statusFilter]);
+	const createOverstayInvoice = async (shipmentId: string) => {
+		setCreatingOverstayInvoice(shipmentId);
+		const form = new FormData();
+		form.set("shipment_id", shipmentId);
+		try {
+			const response = await http.post("/portal/finance/overstay/", form);
+			const result = response.data as Resp;
+			if (result.error) throw new Error(typeof result.message === "string" ? result.message : "Could not issue an overstay invoice.");
+			const invoice = result.code as { invoice_number?: string } | null;
+			toast.success("Overstay invoice created" + (invoice?.invoice_number ? " · " + invoice.invoice_number : "") + ".");
+			await load();
+		} catch (reason) {
+			toast.error(reason instanceof Error ? reason.message : "Could not issue an overstay invoice.");
+		} finally {
+			setCreatingOverstayInvoice("");
+		}
+	};
 
-  const stats = useMemo(() => {
-    const outstanding = invoices
-      .filter((i) => i.status === "Issued" || i.status === "Overdue" || i.status === "Pending")
-      .reduce((sum, i) => sum + i.amount, 0);
-    const overdue = invoices
-      .filter((i) => i.status === "Overdue")
-      .reduce((sum, i) => sum + i.amount, 0);
-    const paid = invoices
-      .filter((i) => i.status === "Paid")
-      .reduce((sum, i) => sum + i.amount, 0);
+	const filtered = useMemo(() => {
+		const query = search.trim().toLowerCase();
+		return invoices.filter((invoice) => {
+			const shipmentText = (invoice.items ?? []).map((item) => `${item.shipment_reference ?? ""} ${item.bill_of_lading ?? ""} ${item.container_no ?? ""}`).join(" ");
+			const matchesText = `${invoice.invoice_number} ${invoice.category} ${invoice.description ?? ""} ${shipmentText}`.toLowerCase().includes(query);
+			const matchesStatus = statusFilter === "ALL" || invoice.display_status.toUpperCase() === statusFilter;
+			return matchesText && matchesStatus;
+		});
+	}, [invoices, search, statusFilter]);
 
-    return {
-      outstanding: format_currency(outstanding),
-      overdue: format_currency(overdue),
-      paid: format_currency(paid),
-      totalCount: invoices.length,
-    };
-  }, [invoices]);
+	const outstanding = invoices.filter((invoice) => invoice.display_status !== "Void").reduce((sum, invoice) => sum + Math.max(0, invoice.balance), 0);
+	const overdue = invoices.filter((invoice) => invoice.display_status === "Overdue");
+	const paid = invoices.filter((invoice) => invoice.display_status !== "Void").reduce((sum, invoice) => sum + invoice.paid_amount, 0);
 
-  const handlePayInvoice = () => {
-    if (!payingInvoice) return;
-    setInvoices((prev) =>
-      prev.map((inv) => (inv.id === payingInvoice.id ? { ...inv, status: "Paid" } : inv))
-    );
-    toast.success(`Payment verified! Invoice ${payingInvoice.number} has been marked as Paid.`);
-    setPayingInvoice(null);
-  };
+	const exportCsv = () => {
+		const columns = ["Invoice", "Category", "Description", "Shipment", "Bill of lading", "Containers", "Amount", "Paid", "Balance", "Issued", "Due", "Status"];
+		const rows = filtered.map((invoice) => [invoice.invoice_number, invoice.category, invoice.description, invoice.items?.[0]?.shipment_reference, invoice.items?.[0]?.bill_of_lading, (invoice.items ?? []).map((item) => item.container_no).filter(Boolean).join("; "), invoice.amount, invoice.paid_amount, invoice.balance, invoice.issued_at, invoice.due_at, invoice.display_status]);
+		const csv = [columns, ...rows].map((row) => row.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+		const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+		const anchor = document.createElement("a");
+		anchor.href = url;
+		anchor.download = `trinu-invoices-${new Date().toLocaleDateString("en-CA")}.csv`;
+		document.body.appendChild(anchor);
+		anchor.click();
+		anchor.remove();
+		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+	};
 
-  const handleExportCSV = () => {
-    const header = "Invoice Number,BL Number,Container,Amount,Due Date,Status,Category\n";
-    const rows = invoices
-      .map(
-        (i) =>
-          `"${i.number}","${i.blNumber}","${i.containerNo}",${i.amount},"${i.dueDate}","${i.status}","${i.category}"`
-      )
-      .join("\n");
-    const blob = new Blob([header + rows], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `customer-invoices-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success("Invoices statement exported successfully.");
-  };
+	return (
+		<AppShell title="Invoices" eyebrow="Stakeholder Billing Center">
+			<WorkspacePageHeader eyebrow="Consignee & clearing agent financial ledger" title="Customer invoices & billing" detail="Operators issue shipment invoices before your organisation submits payment details against them." actions={<>
+				<Button variant="outline" onClick={exportCsv} disabled={!filtered.length} className="border-line bg-paper text-ink"><Download className="size-4" /> Export CSV</Button>
+				<Button variant="outline" onClick={() => void load()} disabled={loading} aria-label="Refresh invoices" className="border-line bg-paper text-ink"><RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /></Button>
+				<Link to="/portal/payments"><Button className="bg-orange text-white hover:bg-orange-deep">Pay an invoice <ArrowRight className="size-4" /></Button></Link>
+			</>} />
 
-  return (
-    <AppShell title="Invoices" eyebrow="Stakeholder Billing Center">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft">
-            Consignee & Clearing Agent Financial Ledger
-          </p>
-          <h2 className="mt-1 font-display text-2xl font-bold tracking-tight sm:text-3xl">
-            Customer Invoices & Billing
-          </h2>
-          <p className="mt-1 text-sm text-ink-soft">
-            Track terminal charges, demurrage assessments, and settle invoices online.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportCSV}
-            className="border-line font-mono text-xs"
-          >
-            <Download className="mr-1.5 size-3.5" />
-            Export Statement
-          </Button>
-        </div>
-      </div>
+			{overstayError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-coral/30 bg-coral/5 p-4 text-sm text-coral"><span>{overstayError}</span><Button variant="outline" size="sm" disabled={loading} onClick={() => void load()}>{loading ? "Retrying…" : "Retry"}</Button></div>}
+			{overstayShipments.length > 0 && <section className="rounded-xl bg-paper p-5 ring-1 ring-line sm:p-6"><div className="mb-4"><p className="font-mono text-[10px] uppercase tracking-[0.14em] text-orange">Storage billing</p><h2 className="mt-1 font-display text-xl font-bold text-ink">Outstanding overstay charges</h2><p className="mt-1 text-sm text-ink-soft">Create an invoice from your actual accrued storage charges. It will appear with your other invoices for payment.</p></div><div className="grid gap-3 md:grid-cols-2">{overstayShipments.map((shipment) => <article key={shipment.shipment_id} className="rounded-lg border border-line bg-sand/40 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-ink">{shipment.shipment_reference || "Shipment"}</p><p className="mt-1 text-xs text-ink-soft">B/L {shipment.bill_of_lading || "—"} · {shipment.charge_count} daily container charges</p></div><p className="font-mono text-sm font-semibold text-ink">{money(shipment.amount_outstanding, shipment.currency)}</p></div><Button size="sm" disabled={loading || creatingOverstayInvoice !== ""} onClick={() => void createOverstayInvoice(shipment.shipment_id)} className="mt-4 bg-orange text-white hover:bg-orange-deep">{creatingOverstayInvoice === shipment.shipment_id ? "Creating invoice…" : "Create overstay invoice"} <ArrowRight className="size-4" /></Button></article>)}</div></section>}
+			{error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-coral/30 bg-coral/5 p-4 text-sm text-coral"><span>{error}</span><Button variant="outline" size="sm" disabled={loading} onClick={() => void load()}>{loading ? "Retrying…" : "Retry"}</Button></div>}
+			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Outstanding balance" value={loading ? "…" : money(outstanding)} detail={`${invoices.filter((invoice) => invoice.balance > 0).length} open invoices`} tone="warning" icon={FileCheck2} /><Metric label="Overdue invoices" value={loading ? "…" : String(overdue.length)} detail={money(overdue.reduce((sum, invoice) => sum + invoice.balance, 0))} tone={overdue.length ? "critical" : "success"} icon={FileCheck2} /><Metric label="Payments applied" value={loading ? "…" : money(paid)} detail="Reconciled against your invoices" tone="success" icon={FileCheck2} /><Metric label="Invoices" value={loading ? "…" : String(invoices.length)} detail="Current billing records" icon={FileCheck2} /></div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric
-          label="Outstanding Payable"
-          value={stats.outstanding}
-          tone="warning"
-          subtext="Requires settlement prior to gate release"
-        />
-        <Metric
-          label="Overdue Penalties"
-          value={stats.overdue}
-          tone="critical"
-          subtext="Subject to standard demurrage scaling"
-        />
-        <Metric
-          label="Settled MTD"
-          value={stats.paid}
-          tone="success"
-          subtext="Processed via verified payment channels"
-        />
-        <Metric
-          label="Total Dossiers"
-          value={`${stats.totalCount} Invoices`}
-          tone="teal"
-          subtext="Associated with active consignments"
-        />
-      </div>
+			<section className="rounded-xl bg-paper ring-1 ring-line">
+				<div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4"><div className="relative min-w-[240px] flex-1"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search invoice, charge, or description..." className="h-10 border-line bg-sand pl-9 text-sm" /></div><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-10 rounded-md border border-line bg-paper px-3 text-xs text-ink"><option value="ALL">All statuses</option>{["ISSUED", "PARTIALLY PAID", "OVERDUE", "PAID", "VOID"].map((status) => <option key={status} value={status}>{status}</option>)}</select></div>
+				<div className="overflow-x-auto"><table className="w-full min-w-[980px] text-left text-sm"><thead><tr className="border-b border-line bg-sand/40 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft"><th className="px-4 py-3 font-medium">Invoice</th><th className="px-4 py-3 font-medium">Charge</th><th className="px-4 py-3 font-medium">Shipment / B/L</th><th className="px-4 py-3 font-medium">Issued / Due</th><th className="px-4 py-3 font-medium">Amount</th><th className="px-4 py-3 font-medium">Balance</th><th className="px-4 py-3 font-medium">Status</th><th className="px-4 py-3" /></tr></thead><tbody className="divide-y divide-line">{filtered.map((invoice) => { const item = invoice.items?.[0]; return <tr key={invoice.id} className="hover:bg-sand/50"><td className="px-4 py-3"><span className="font-mono text-xs font-semibold text-orange-deep">{invoice.invoice_number}</span></td><td className="px-4 py-3"><p className="font-medium text-ink">{item?.charge_name ?? invoice.category}</p><p className="mt-1 max-w-xs truncate text-xs text-ink-soft">{invoice.description || "—"}</p></td><td className="px-4 py-3 text-xs text-ink"><p>{item?.shipment_reference || "Legacy invoice"}</p><p className="mt-1 text-ink-soft">{item?.bill_of_lading ? `B/L ${item.bill_of_lading}` : "—"}</p></td><td className="px-4 py-3 text-xs text-ink-soft">{date(invoice.issued_at)}<br />Due {date(invoice.due_at)}</td><td className="px-4 py-3 font-mono text-xs text-ink">{money(invoice.amount, invoice.currency)}</td><td className="px-4 py-3 font-mono text-xs font-semibold text-ink">{money(invoice.balance, invoice.currency)}</td><td className="px-4 py-3"><StatusBadge label={invoice.display_status} tone={statusTone(invoice.display_status)} /></td><td className="px-4 py-3 text-right"><Button variant="ghost" size="sm" onClick={() => setSelectedInvoice(invoice)} aria-label={`View invoice ${invoice.invoice_number}`}><Eye className="size-4" /></Button><Link to={`/portal/payments?invoice_id=${encodeURIComponent(invoice.id)}`}><Button variant="ghost" size="sm" className="text-orange-deep">Remit <ArrowRight className="ml-1 size-3.5" /></Button></Link></td></tr>; })}</tbody></table></div>
+				{loading && <p className="p-10 text-center text-sm text-ink-soft">Loading invoice records…</p>}{!loading && !error && !filtered.length && <p className="p-10 text-center text-sm text-ink-soft">No invoices match your filters.</p>}
+				<div className="border-t border-line px-4 py-3 font-mono text-[10px] text-ink-soft">Showing {filtered.length} of {invoices.length} invoice records · Amounts in NGN</div>
+			</section>
 
-      <div className="flex flex-col gap-3 rounded-lg border border-line bg-sand/30 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 sm:max-w-md">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by invoice #, B/L, or container..."
-            className="border-line bg-paper pl-9 text-sm"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <Filter className="size-4 text-ink-soft" />
-          <span className="text-xs font-medium text-ink-soft">Status:</span>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            aria-label="Filter by invoice status"
-            className="rounded-md border border-line bg-paper px-3 py-1.5 text-xs font-medium text-ink focus:outline-none focus:ring-1 focus:ring-ink"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="ISSUED">Issued (Pending Payment)</option>
-            <option value="OVERDUE">Overdue</option>
-            <option value="PENDING">Under Verification</option>
-            <option value="PAID">Settled (Paid)</option>
-          </select>
-        </div>
-      </div>
+			{selectedInvoice && <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" onMouseDown={(event) => event.target === event.currentTarget && setSelectedInvoice(null)}><div role="dialog" aria-modal="true" aria-labelledby="invoice-detail-title" className="w-full max-w-lg rounded-xl bg-paper p-6 shadow-2xl ring-1 ring-line"><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[0.14em] text-orange">Invoice detail</p><h3 id="invoice-detail-title" className="mt-1 font-display text-xl font-bold text-ink">{selectedInvoice.invoice_number}</h3></div><Button variant="ghost" size="sm" onClick={() => setSelectedInvoice(null)}>Close</Button></div><div className="mt-5 space-y-3 text-sm"><Detail label="Category" value={selectedInvoice.category} /><Detail label="Description" value={selectedInvoice.description || "—"} />{(selectedInvoice.items ?? []).map((item, index) => <div key={`${item.charge_name}-${item.container_no ?? "bl"}-${index}`} className="rounded-lg bg-sand/60 p-3"><p className="font-semibold text-ink">{item.charge_name}</p><p className="mt-1 text-xs text-ink-soft">Shipment {item.shipment_reference || "—"} · B/L {item.bill_of_lading || "—"}</p>{item.container_no && <p className="mt-1 font-mono text-xs text-ink-soft">{item.container_no} · {item.container_size}</p>}<p className="mt-2 text-right font-mono text-xs text-ink">{money(item.unit_rate, selectedInvoice.currency)} × {item.unit_quantity} = {money(item.amount, selectedInvoice.currency)}</p></div>)}<Detail label="Amount" value={money(selectedInvoice.amount, selectedInvoice.currency)} /><Detail label="Payments applied" value={money(selectedInvoice.paid_amount, selectedInvoice.currency)} /><Detail label="Balance" value={money(selectedInvoice.balance, selectedInvoice.currency)} /><Detail label="Issued / due" value={`${date(selectedInvoice.issued_at)} · ${date(selectedInvoice.due_at)}`} /><Detail label="Status" value={selectedInvoice.display_status} /></div></div></div>}
+		</AppShell>
+	);
+}
 
-      <div className="overflow-hidden rounded-lg border border-line bg-paper shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left text-sm">
-            <thead className="border-b border-line bg-sand/50 text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-              <tr>
-                <th className="px-4 py-3">Invoice #</th>
-                <th className="px-4 py-3">B/L & Container</th>
-                <th className="px-4 py-3">Service Category</th>
-                <th className="px-4 py-3">Due Date</th>
-                <th className="px-4 py-3">Amount</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {filteredInvoices.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-ink-soft">
-                    <FileText className="mx-auto size-8 opacity-40" />
-                    <p className="mt-2 text-sm">No matching invoices found.</p>
-                  </td>
-                </tr>
-              ) : (
-                filteredInvoices.map((inv) => (
-                  <tr key={inv.id} className="transition-colors hover:bg-sand/30">
-                    <td className="px-4 py-4 font-mono font-semibold text-teal-deep">
-                      {inv.number}
-                    </td>
-                    <td className="px-4 py-4">
-                      <div className="font-mono text-xs font-medium text-ink">{inv.blNumber}</div>
-                      <div className="font-mono text-[11px] text-ink-soft">{inv.containerNo}</div>
-                    </td>
-                    <td className="px-4 py-4">
-                      <span className="text-xs font-medium text-ink">{inv.category}</span>
-                      <div className="text-[10px] text-ink-soft">Issued {inv.issueDate}</div>
-                    </td>
-                    <td className="px-4 py-4">
-                      <div className="flex items-center gap-1.5 text-xs">
-                        <Clock3 className="size-3 text-ink-soft" />
-                        <span className={inv.status === "Overdue" ? "font-semibold text-critical" : ""}>
-                          {inv.dueDate}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-4 font-mono text-sm font-semibold">
-                      {format_currency(inv.amount)}
-                    </td>
-                    <td className="px-4 py-4">
-                      <StatusBadge label={inv.status} tone={statusTone(inv.status)} />
-                    </td>
-                    <td className="px-4 py-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSelectedInvoice(inv)}
-                          className="h-8 px-2 text-xs"
-                        >
-                          <Eye className="mr-1 size-3.5" />
-                          View
-                        </Button>
-                        {inv.status !== "Paid" && (
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setPayingInvoice(inv);
-                              setRemitaRRR(`RRR-${Math.floor(100000000000 + Math.random() * 900000000000)}`);
-                            }}
-                            className="h-8 bg-teal-deep text-xs text-sand hover:bg-teal"
-                          >
-                            <CreditCard className="mr-1 size-3.5" />
-                            Pay
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {selectedInvoice && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm"
-          onMouseDown={(e) => e.target === e.currentTarget && setSelectedInvoice(null)}
-        >
-          <div className="w-full max-w-lg rounded-xl border border-line bg-paper p-6 shadow-2xl">
-            <div className="flex items-start justify-between border-b border-line pb-4">
-              <div>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-teal-deep">
-                  Official Terminal Invoice
-                </span>
-                <h3 className="mt-1 font-display text-xl font-bold">{selectedInvoice.number}</h3>
-                <p className="text-xs text-ink-soft">
-                  Bill of Lading: {selectedInvoice.blNumber} · Container: {selectedInvoice.containerNo}
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setSelectedInvoice(null)}
-                aria-label="Close dialog"
-              >
-                <X className="size-4" />
-              </Button>
-            </div>
-
-            <div className="mt-4 space-y-4">
-              <div className="flex items-center justify-between rounded-lg bg-sand/50 p-3 text-xs">
-                <div>
-                  <span className="text-ink-soft">Status: </span>
-                  <StatusBadge
-                    label={selectedInvoice.status}
-                    tone={statusTone(selectedInvoice.status)}
-                  />
-                </div>
-                <div className="text-right">
-                  <span className="text-ink-soft">Due Date: </span>
-                  <span className="font-semibold text-ink">{selectedInvoice.dueDate}</span>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-                  Itemized Charges
-                </h4>
-                <div className="mt-2 divide-y divide-line rounded border border-line">
-                  {selectedInvoice.breakdown.map((item, idx) => (
-                    <div key={idx} className="flex justify-between p-2.5 text-xs">
-                      <div>
-                        <div className="font-medium text-ink">{item.item}</div>
-                        <div className="text-[10px] text-ink-soft">
-                          Qty: {item.qty} × {format_currency(item.rate)}
-                        </div>
-                      </div>
-                      <div className="font-mono font-semibold">{format_currency(item.total)}</div>
-                    </div>
-                  ))}
-                  <div className="flex justify-between bg-sand/40 p-2.5 text-sm font-bold">
-                    <span>Total Amount Payable</span>
-                    <span className="font-mono text-teal-deep">
-                      {format_currency(selectedInvoice.amount)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 flex justify-end gap-2 border-t border-line pt-4">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  toast.success(`Invoice ${selectedInvoice.number} downloaded as PDF.`);
-                  setSelectedInvoice(null);
-                }}
-              >
-                <Download className="mr-1.5 size-3.5" />
-                Download PDF
-              </Button>
-              {selectedInvoice.status !== "Paid" && (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    const inv = selectedInvoice;
-                    setSelectedInvoice(null);
-                    setPayingInvoice(inv);
-                    setRemitaRRR(`RRR-${Math.floor(100000000000 + Math.random() * 900000000000)}`);
-                  }}
-                  className="bg-ink text-sand hover:bg-ink-soft"
-                >
-                  Proceed to Payment
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {payingInvoice && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm"
-          onMouseDown={(e) => e.target === e.currentTarget && setPayingInvoice(null)}
-        >
-          <div className="w-full max-w-md rounded-xl border border-line bg-paper p-6 shadow-2xl">
-            <div className="flex items-start justify-between border-b border-line pb-4">
-              <div>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-teal-deep">
-                  Checkout & Settlement
-                </span>
-                <h3 className="mt-1 font-display text-lg font-bold">Pay {payingInvoice.number}</h3>
-                <p className="text-xs text-ink-soft">
-                  Payable Total:{" "}
-                  <strong className="text-ink">{format_currency(payingInvoice.amount)}</strong>
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setPayingInvoice(null)}
-                aria-label="Close dialog"
-              >
-                <X className="size-4" />
-              </Button>
-            </div>
-
-            <div className="mt-4 space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-ink-soft">Select Payment Gateway</label>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod("remita")}
-                    className={`rounded-lg border p-2.5 text-center text-xs font-medium transition-all ${
-                      paymentMethod === "remita"
-                        ? "border-teal-deep bg-teal/10 text-teal-deep"
-                        : "border-line bg-paper text-ink-soft hover:border-ink-soft"
-                    }`}
-                  >
-                    Remita RRR
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod("nibss")}
-                    className={`rounded-lg border p-2.5 text-center text-xs font-medium transition-all ${
-                      paymentMethod === "nibss"
-                        ? "border-teal-deep bg-teal/10 text-teal-deep"
-                        : "border-line bg-paper text-ink-soft hover:border-ink-soft"
-                    }`}
-                  >
-                    NIBSS Transfer
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod("credit")}
-                    className={`rounded-lg border p-2.5 text-center text-xs font-medium transition-all ${
-                      paymentMethod === "credit"
-                        ? "border-teal-deep bg-teal/10 text-teal-deep"
-                        : "border-line bg-paper text-ink-soft hover:border-ink-soft"
-                    }`}
-                  >
-                    Credit Facility
-                  </button>
-                </div>
-              </div>
-
-              {paymentMethod === "remita" && (
-                <div className="rounded-lg border border-line bg-sand/40 p-3 text-xs">
-                  <div className="text-ink-soft">Generated Remita Retrieval Reference (RRR):</div>
-                  <div className="mt-1 font-mono text-base font-bold text-ink">{remitaRRR}</div>
-                  <p className="mt-1 text-[11px] text-ink-soft">
-                    Pay through any Nigerian commercial bank branch, internet banking, or Remita portal.
-                  </p>
-                </div>
-              )}
-
-              {paymentMethod === "nibss" && (
-                <div className="rounded-lg border border-line bg-sand/40 p-3 text-xs">
-                  <div className="text-ink-soft">Direct Deposit Bank Account:</div>
-                  <div className="mt-1 font-mono font-bold text-ink">Stanbic IBTC Bank</div>
-                  <div className="font-mono text-sm font-bold text-teal-deep">0039281745</div>
-                  <div className="text-[11px] text-ink-soft">Account: TRÏNŪ Bonded Terminals Ltd</div>
-                </div>
-              )}
-
-              {paymentMethod === "credit" && (
-                <div className="rounded-lg border border-line bg-sand/40 p-3 text-xs">
-                  <div className="text-ink-soft">Corporate Credit Facility:</div>
-                  <div className="mt-1 font-medium text-ink">Available Balance: ₦18,500,000</div>
-                  <p className="mt-1 text-[11px] text-ink-soft">
-                    Amount will be debited against your approved terminal line of credit.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-6 flex justify-end gap-2 border-t border-line pt-4">
-              <Button variant="outline" size="sm" onClick={() => setPayingInvoice(null)}>
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={handlePayInvoice}
-                className="bg-teal-deep text-sand hover:bg-teal"
-              >
-                <CheckCircle2 className="mr-1.5 size-3.5" />
-                Confirm Payment & Reconcile
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-    </AppShell>
-  );
+function Detail({ label, value }: { label: string; value: string }) {
+	return <div className="flex justify-between gap-4 border-b border-line pb-2"><span className="text-ink-soft">{label}</span><span className="text-right font-medium text-ink">{value}</span></div>;
 }
