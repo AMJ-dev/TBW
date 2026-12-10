@@ -66,3 +66,16 @@ export function accessPageForPath(pathname: string, catalogPages: AccessPageRout
 		.find((route) => route.exact ? path === route.path : path === route.path || path.startsWith(`${route.path}/`));
 	return match?.key ?? null;
 }
+
+export function accessActionForPath(pathname: string): string | null {
+	const path = ((pathname.split(/[?#]/, 1)[0] ?? "").replace(/\/+$/, "") || "/").toLowerCase();
+	if (/^\/(?:admin|portal)\/access-control\/groups\/new$/.test(path)) return "add";
+	if (/^\/(?:admin|portal)\/access-control\/groups\/[^/]+\/edit$/.test(path)) return "edit";
+	if (path === "/operations/manifests/intake") return "new_intake";
+	if (path === "/operations/receiving/new") return "new_receiving";
+	if (/^\/operations\/(?:yard|yards|warehouse|warehouses)\/(?:new|place)$/.test(path)) return "new_placement";
+	if (/^\/(?:admin\/user\/add|portal\/users\/invite|portal\/shipment\/new|portal\/direct-intake|portal\/vehicle\/add|portal\/driver\/add|portal\/appointments\/book|portal\/credit\/apply|finance\/invoices\/new|finance\/payments\/new|finance\/credit-tiers\/new|operations\/examinations\/schedule)$/.test(path)) return "add";
+	if (/^\/admin\/users\/[^/]+$/.test(path)) return "manage";
+	if (/^\/(?:portal\/shipment\/edit\/[^/]+|portal\/vehicle\/edit\/[^/]+|portal\/driver\/edit\/[^/]+|finance\/credit-tiers\/[^/]+|operations\/holds\/[^/]+\/release)$/.test(path)) return "edit";
+	return null;
+}

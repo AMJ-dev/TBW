@@ -345,7 +345,7 @@ export default function PortalUsersRoute() {
 						/>
 					</div>
 					<div className="flex flex-wrap items-center gap-2">
-						<button
+						<Button unstyled
 							type="button"
 							onClick={() => setAccessFilter("all")}
 							className={cn(
@@ -356,9 +356,9 @@ export default function PortalUsersRoute() {
 							)}
 						>
 							All
-						</button>
+						</Button>
 						{availableAccessGroups.map((groupName) => (
-							<button
+							<Button unstyled
 								key={groupName}
 								type="button"
 								onClick={() => setAccessFilter(groupName)}
@@ -370,7 +370,7 @@ export default function PortalUsersRoute() {
 								)}
 							>
 								{groupName}
-							</button>
+							</Button>
 						))}
 					</div>
 				</div>

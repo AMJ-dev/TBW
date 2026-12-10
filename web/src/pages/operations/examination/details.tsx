@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import {
 	useEffect,
 	useMemo,
@@ -729,14 +730,14 @@ export default function ExaminationDetailsPage() {
 					</p>
 
 					<div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-						<button
+						<Button unstyled
 							type="button"
 							onClick={() => setRetry((current) => current + 1)}
 							className="inline-flex items-center gap-2 rounded-lg bg-orange px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-orange-deep"
 						>
 							<RefreshCw size={15} />
 							Retry
-						</button>
+						</Button>
 
 						<Link
 							to="/operations/examinations"

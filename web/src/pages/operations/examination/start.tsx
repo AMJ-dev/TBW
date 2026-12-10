@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
@@ -854,13 +855,13 @@ export default function ConductExaminationPage() {
 						{loadError || "The examination record could not be found."}
 					</p>
 					<div className="mt-6 flex justify-center gap-3">
-						<button
+						<Button unstyled
 							type="button"
 							onClick={() => void loadExamination()}
 							className="rounded-lg bg-orange px-4 py-2.5 text-sm font-semibold text-white"
 						>
 							Try again
-						</button>
+						</Button>
 						<Link
 							to="/operations/examinations"
 							className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-ink"
@@ -903,7 +904,7 @@ export default function ConductExaminationPage() {
 					</div>
 
 					{isScheduled && (
-						<button
+						<Button unstyled
 							type="button"
 							onClick={() => void startExamination()}
 							disabled={starting}
@@ -911,7 +912,7 @@ export default function ConductExaminationPage() {
 						>
 							<Play size={17} />
 							{starting ? "Starting..." : "Start Examination"}
-						</button>
+						</Button>
 					)}
 				</div>
 
@@ -1013,7 +1014,7 @@ export default function ConductExaminationPage() {
 									examination to open the inspection workspace.
 								</p>
 							</div> 
-							<button
+							<Button unstyled
 								type="button"
 								onClick={() => void startExamination()}
 								disabled={starting}
@@ -1021,7 +1022,7 @@ export default function ConductExaminationPage() {
 							>
 								<Play size={17} />
 								{starting ? "Starting..." : "Start Examination"}
-							</button>
+							</Button>
 						</div>
 					</div>
 				)}
@@ -1160,14 +1161,14 @@ export default function ConductExaminationPage() {
 										</div>
 									</div>
 									<div className="mt-4 flex justify-end">
-										<button
+										<Button unstyled
 											type="button"
 											onClick={addFinding}
 											className="inline-flex items-center gap-2 rounded-lg bg-orange px-4 py-2.5 text-sm font-semibold text-white"
 										>
 											<Plus size={16} />
 											Add Finding
-										</button>
+										</Button>
 									</div>
 								</div>
 							)}
@@ -1200,14 +1201,14 @@ export default function ConductExaminationPage() {
 													</div>
 												</div>
 												{!isReadOnly && (
-													<button
+													<Button unstyled
 														type="button"
 														onClick={() => removeFinding(finding.id)}
 														title="Remove finding"
 														className="rounded-lg p-2 text-ink-soft transition hover:bg-red-50 hover:text-red-600"
 													>
 														<Trash2 size={16} />
-													</button>
+													</Button>
 												)}
 											</div>
 										</div>
@@ -1290,14 +1291,14 @@ export default function ConductExaminationPage() {
 											<span>{findings.length} findings</span>
 										</div>
 									</div>
-									<button
+									<Button unstyled
 										onClick={() => void submitExamination()}
 										disabled={!canSubmit}
 										className="cursor-pointer inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-orange px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-deep disabled:cursor-not-allowed disabled:opacity-50"
 									>
 										{submitting ? "Submitting..." : isChangesRequested ? "Resubmit Corrections" : "Submit Examination"}
 										<ShieldCheck size={18} />
-									</button>
+									</Button>
 								</div>
 								{!canSubmit && (
 									<p className="mt-4 border-t border-line pt-4 text-xs text-ink-soft">

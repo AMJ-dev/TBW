@@ -271,7 +271,7 @@ export default function OperationsManifestRoute() {
 						</div>
 						<div className="flex flex-wrap items-center gap-2">
 							{statusFilters.map((s) => (
-								<button
+								<Button unstyled
 									key={s}
 									type="button"
 									onClick={() => setStatusFilter(s)}
@@ -283,7 +283,7 @@ export default function OperationsManifestRoute() {
 									)}
 								>
 									{s === "all" ? "All" : s}
-								</button>
+								</Button>
 							))}
 						</div>
 					</div>

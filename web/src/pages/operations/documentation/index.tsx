@@ -440,14 +440,14 @@ export default function OperationsDocumentationRoute() {
 								/>
 
 								{search && (
-									<button
+									<Button unstyled
 										type="button"
 										aria-label="Clear search"
 										onClick={clearSearch}
 										className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink"
 									>
 										<X className="size-4" />
-									</button>
+									</Button>
 								)}
 							</div>
 

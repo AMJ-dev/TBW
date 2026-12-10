@@ -873,7 +873,7 @@ export default function OperationDocumentDetailsPage() {
                                                         <p className="text-sm font-semibold text-ink">
                                                             {label}
                                                         </p>
-                                                        <button
+                                                        <Button unstyled
                                                             type="button"
                                                             onClick={() => {
                                                                 setRequestedMissing((previous) => ({
@@ -889,7 +889,7 @@ export default function OperationDocumentDetailsPage() {
                                                             className="text-xs font-semibold text-rose-600 hover:text-rose-700"
                                                         >
                                                             Remove
-                                                        </button>
+                                                        </Button>
                                                     </div>
                                                     <label className="mt-3 block text-xs font-semibold text-ink">
                                                         Request reason (optional)

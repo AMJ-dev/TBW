@@ -533,7 +533,7 @@ export default function AdminLocationsConfigurationPage() {
                     of {locations.length} locations
                   </p>
                   {(search || typeFilter !== "ALL" || statusFilter !== "ALL") && (
-                    <button
+                    <Button unstyled
                       type="button"
                       onClick={() => {
                         setSearch("");
@@ -543,7 +543,7 @@ export default function AdminLocationsConfigurationPage() {
                       className="text-xs font-semibold text-orange-deep hover:underline"
                     >
                       Clear filters
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -694,14 +694,14 @@ export default function AdminLocationsConfigurationPage() {
               className="mx-auto w-full max-w-3xl space-y-6 pb-12"
             >
               <div className="flex flex-col gap-4">
-                <button
+                <Button unstyled
                   type="button"
                   onClick={closeEditor}
                   className="inline-flex w-fit cursor-pointer items-center gap-2 text-sm font-medium text-ink-soft transition hover:text-ink"
                 >
                   <ArrowLeft className="size-4" />
                   Back to Locations
-                </button>
+                </Button>
 
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-orange">
@@ -857,7 +857,7 @@ export default function AdminLocationsConfigurationPage() {
                     </div>
                   </div>
 
-                  <button
+                  <Button unstyled
                     type="button"
                     role="switch"
                     aria-checked={form.is_active}
@@ -874,7 +874,7 @@ export default function AdminLocationsConfigurationPage() {
                         form.is_active ? "translate-x-6" : "translate-x-1"
                       )}
                     />
-                  </button>
+                  </Button>
                 </div>
               </section>
 

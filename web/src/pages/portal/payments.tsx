@@ -115,9 +115,9 @@ function CopyAccountField({ label, value }: { label: string; value?: string | un
 				<p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-soft">{label}</p>
 				<p className="mt-1 break-all font-mono text-sm font-semibold text-ink">{value}</p>
 			</div>
-			<button type="button" onClick={() => void copy()} aria-label={`Copy ${label}`} title={`Copy ${label}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-soft transition hover:bg-sand hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange">
+			<Button unstyled type="button" onClick={() => void copy()} aria-label={`Copy ${label}`} title={`Copy ${label}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-soft transition hover:bg-sand hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange">
 				{copied ? <Check className="size-4 text-teal-deep" /> : <Copy className="size-4" />}
-			</button>
+			</Button>
 		</div>
 	);
 }
@@ -246,7 +246,7 @@ export default function PortalPaymentsRoute() {
 		}
 	}, [formMethod, selectedInvoice?.id, selectedInvoice?.balance]);
 	const flutterwaveConfig = useMemo(() => ({
-		public_key: import.meta.env["VITE_FLUTTERWAVE_KEY"] || flutterwavePublicKey,
+		public_key: flutterwavePublicKey,
 		tx_ref: cardTxRef,
 		amount: amountToPay,
 		currency: selectedInvoice?.currency || "NGN",
@@ -277,7 +277,7 @@ export default function PortalPaymentsRoute() {
 			if (formMethod === "CARD") {
 				if (!cardEnabled) throw new Error("Card payment is currently unavailable.");
 				if (selectedInvoice.currency !== "NGN") throw new Error("Flutterwave card payments are available for Naira invoices only.");
-				if (!(import.meta.env["VITE_FLUTTERWAVE_KEY"] || flutterwavePublicKey)) throw new Error("The Flutterwave public key is not configured.");
+				if (!flutterwavePublicKey) throw new Error("The Flutterwave public key is not configured.");
 				if (!my_details?.email) throw new Error("Your account needs a valid email address before you can pay by card.");
 				const checkout = new FormData();
 				checkout.set("invoice_id", selectedInvoice.id);
@@ -391,7 +391,7 @@ export default function PortalPaymentsRoute() {
 										<p className="font-semibold text-ink">{account.bank_name || "Nigerian bank account"}</p>
 										<p className="mt-1 text-xs text-ink-soft">Company collection account · NGN</p>
 									</div>
-									<button type="button" onClick={async () => {
+									<Button unstyled type="button" onClick={async () => {
 										const details = [
 											["Country", "Nigeria"], ["Settlement currency", "Nigerian Naira (NGN)"],
 											["Bank name", account.bank_name], ["Account name", account.account_name], ["Account number", account.account_number],
@@ -404,7 +404,7 @@ export default function PortalPaymentsRoute() {
 										catch { toast.error("Could not copy bank account details"); }
 									}} className="inline-flex items-center gap-2 rounded-lg border border-line bg-paper px-3 py-2 text-xs font-semibold text-ink transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange">
 										<Copy className="size-4" /> Copy all details
-									</button>
+									</Button>
 								</div>
 								<div className="mt-4 grid gap-2 sm:grid-cols-2">
 									<CopyAccountField label="Country" value="Nigeria" />

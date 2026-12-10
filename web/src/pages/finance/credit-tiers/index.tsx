@@ -335,7 +335,7 @@ export default function FinanceCreditTiersPage() {
 						<div className="flex flex-wrap items-center gap-2">
 							<Filter className="size-4 text-ink-soft" />
 							{statusFilters.map((status) => (
-								<button
+								<Button unstyled
 									key={status}
 									type="button"
 									onClick={() => setStatusFilter(status)}
@@ -347,7 +347,7 @@ export default function FinanceCreditTiersPage() {
 									)}
 								>
 									{status === "all" ? "All" : status}
-								</button>
+								</Button>
 							))}
 						</div>
 					</div>
@@ -460,7 +460,7 @@ export default function FinanceCreditTiersPage() {
 
 											<td className="px-4 py-4 text-right">
 												<div className="flex items-center justify-end gap-1">
-													<button
+													<Button unstyled
 														type="button"
 														disabled={updatingStatus === tier.id}
 														onClick={() => toggleStatus(tier)}
@@ -476,7 +476,7 @@ export default function FinanceCreditTiersPage() {
 															: tier.status === "Active"
 																? "Deactivate"
 																: "Activate"}
-													</button>
+													</Button>
 
 													<Link to={`/finance/credit-tiers/${tier.id}`}>
 														<Button

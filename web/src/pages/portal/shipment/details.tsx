@@ -981,7 +981,7 @@ export default function PortalShipmentDetailsPage() {
 									reviews.length === 1 ? "" : "s"
 								} recorded for this declaration.`}
 								badge={
-									<button
+									<Button unstyled
 										type="button"
 										onClick={() => setShowReviews((v) => !v)}
 										className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft hover:text-ink"
@@ -993,7 +993,7 @@ export default function PortalShipmentDetailsPage() {
 												showReviews && "rotate-180"
 											)}
 										/>
-									</button>
+									</Button>
 								}
 							>
 								<AnimatePresence initial={false}>

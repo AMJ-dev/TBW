@@ -20,7 +20,7 @@ if ($invoiceId === "" || !preg_match('/^[0-9a-f-]{36}$/i', $invoiceId) || !preg_
 }
 
 try {
-    $gateway = finance_flutterwave_config($conn);
+    $gateway = finance_flutterwave_config(true);
     $customerQuery = $conn->prepare("SELECT o.organisation_name, u.email, u.full_name, u.phone FROM organisations o INNER JOIN users u ON u.id = :user_id WHERE o.id = :organisation_id AND o.verification_status = 'verified' LIMIT 1");
     $customerQuery->execute([":user_id" => $actorId, ":organisation_id" => $organisationId]);
     $customer = $customerQuery->fetch(PDO::FETCH_ASSOC);

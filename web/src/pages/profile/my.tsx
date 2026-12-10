@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useContext, useEffect, useState } from "react";
 import { Link } from "@/components/router-link";
 import {
@@ -114,12 +115,12 @@ export default function MyProfilePage() {
 						</div>
 					</div>
 					<div className="mt-5 flex flex-wrap gap-2">
-						<button
+						<Button unstyled
 							onClick={() => window.location.reload()}
 							className="inline-flex items-center gap-2 rounded-md bg-orange px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-orange-deep"
 						>
 							Try again
-						</button>
+						</Button>
 						<Link
 							to="/session-management"
 							className="inline-flex items-center gap-2 rounded-md border border-line bg-paper px-4 py-2 text-[12px] font-semibold text-ink transition-colors hover:bg-sand"

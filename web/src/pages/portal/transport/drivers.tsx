@@ -449,7 +449,7 @@ export default function GateDriversPage() {
 								<div className="flex flex-wrap items-center gap-2">
 									<Filter className="size-4 text-ink-soft" />
 									{statusFilters.map((s) => (
-										<button
+										<Button unstyled
 											key={s}
 											type="button"
 											onClick={() => setStatusFilter(s)}
@@ -461,7 +461,7 @@ export default function GateDriversPage() {
 											)}
 										>
 											{s === "all" ? "All" : s}
-										</button>
+										</Button>
 									))}
 								</div>
 							</div>

@@ -223,6 +223,9 @@ export default function UserProvider({ children }: PropsWithChildren) {
     const hasPermission = useCallback(
         (permission: string) => {
             if (my_details?.is_system_admin || my_details?.is_organisation_admin) return true;
+            if (permission === "acl:admin.configuration:view") {
+                return permissions.some((item) => item.startsWith("acl:admin.configuration.") && item.endsWith(":view"));
+            }
             return permissions.includes(permission);
         },
         [permissions, my_details]

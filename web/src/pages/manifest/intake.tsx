@@ -451,7 +451,7 @@ export default function OperationsManifestIntakePage() {
 							{(["EDI", "CSV", "XLSX", "Manual"] as IntakeSource[]).map((s) => {
 								const active = source === s;
 								return (
-									<button
+									<Button unstyled
 										key={s}
 										type="button"
 										disabled={submitting || uploading}
@@ -469,7 +469,7 @@ export default function OperationsManifestIntakePage() {
 										<p className="font-mono text-[11px] font-semibold">
 											{s}
 										</p>
-									</button>
+									</Button>
 								);
 							})}
 						</div>
@@ -665,7 +665,7 @@ export default function OperationsManifestIntakePage() {
 									<div className="mt-3 space-y-2">
 										{shipmentMatches.length ? (
 											shipmentMatches.map((shipment: any) => (
-												<button
+												<Button unstyled
 													key={shipment.id}
 													type="button"
 													onClick={() => chooseShipment(shipment)}
@@ -700,7 +700,7 @@ export default function OperationsManifestIntakePage() {
 															shipment.vessel ??
 															"—"}
 													</p>
-												</button>
+												</Button>
 											))
 										) : (
 											<p className="rounded-lg border border-dashed border-line p-3 text-xs text-ink-soft">
@@ -1254,14 +1254,14 @@ function OrgSearchPicker({
 					</span>
 				)}
 				{value.name && !disabled && (
-					<button
+					<Button unstyled
 						type="button"
 						onClick={clear}
 						className="grid size-5 shrink-0 place-items-center rounded text-ink-soft hover:bg-sand-2 hover:text-ink"
 						aria-label="Clear organisation"
 					>
 						<X className="size-3" />
-					</button>
+					</Button>
 				)}
 				{searching ? (
 					<Loader2 className="size-3.5 shrink-0 animate-spin text-ink-soft" />
@@ -1293,7 +1293,7 @@ function OrgSearchPicker({
 								{results.map((org) => {
 									const active = org.id === value.id;
 									return (
-										<button
+										<Button unstyled
 											key={org.id}
 											type="button"
 											onClick={() => choose(org)}
@@ -1333,7 +1333,7 @@ function OrgSearchPicker({
 													Verified
 												</span>
 											)}
-										</button>
+										</Button>
 									);
 								})}
 
@@ -1344,7 +1344,7 @@ function OrgSearchPicker({
 								)}
 
 								{canUseAsUnregistered && (
-									<button
+									<Button unstyled
 										type="button"
 										onClick={useAsUnregistered}
 										className="cursor-pointer mt-1 flex w-full items-start gap-3 rounded-lg bg-orange/5 px-3 py-3 text-left transition-colors ring-1 ring-orange/20 hover:bg-orange/10"
@@ -1362,7 +1362,7 @@ function OrgSearchPicker({
 												is added.
 											</span>
 										</span>
-									</button>
+									</Button>
 								)}
 							</>
 						)}
@@ -1483,14 +1483,14 @@ function AgentSearchPicker({
 					</span>
 				)}
 				{value.name && !disabled && (
-					<button
+					<Button unstyled
 						type="button"
 						onClick={clear}
 						className="grid size-5 shrink-0 place-items-center rounded text-ink-soft hover:bg-sand-2 hover:text-ink"
 						aria-label="Clear agent"
 					>
 						<X className="size-3" />
-					</button>
+					</Button>
 				)}
 				{searching ? (
 					<Loader2 className="size-3.5 shrink-0 animate-spin text-ink-soft" />
@@ -1524,7 +1524,7 @@ function AgentSearchPicker({
 							results.map((agent) => {
 								const active = agent.id === value.id;
 								return (
-									<button
+									<Button unstyled
 										key={agent.id}
 										type="button"
 										onClick={() => choose(agent)}
@@ -1562,7 +1562,7 @@ function AgentSearchPicker({
 												</span>
 											)}
 										</span>
-									</button>
+									</Button>
 								);
 							})
 						)}

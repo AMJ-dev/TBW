@@ -184,14 +184,13 @@ export default function Routers() {
 					<Route path="/forgot-password" element={<ForgotPasswordPage />} />
 					<Route path="/reset-password" element={<ResetPasswordPage />} />
 					<Route path="/logout" element={<LogoutPage />} />
-					<Route path="/session-management" element={<SessionManagementPage />} />
-					<Route path="/change-password" element={<ChangePasswordPage />} />
-
 					<Route path="/otp" element={<OtpPage />} />
 					<Route path="/mfa" element={<MfaChallengePage />} />
 
 					<Route element={<RequireAuth />}>
 						<Route path="/mfa/setup" element={<MfaSetupPage />} />
+						<Route path="/session-management" element={<SessionManagementPage />} />
+						<Route path="/change-password" element={<ChangePasswordPage />} />
 						<Route path="/my-profile" element={<MyProfilePage />} />
 						<Route path="/profile/edit" element={<EditProfilePage />} />
 

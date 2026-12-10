@@ -721,7 +721,7 @@ export default function AdminCargoConfigurationPage() {
             aria-label="Cargo configuration sections"
           >
             {tabs.map(({ id, label, icon: Icon }) => (
-              <button
+              <Button unstyled
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id)}
@@ -739,7 +739,7 @@ export default function AdminCargoConfigurationPage() {
                     {config.holdPolicies.length}
                   </span>
                 )}
-              </button>
+              </Button>
             ))}
           </nav>
         </div>
@@ -1609,7 +1609,7 @@ function PolicyToggle({
           </p>
         </div>
       </div>
-      <button
+      <Button unstyled
         type="button"
         role="switch"
         aria-checked={checked}
@@ -1625,7 +1625,7 @@ function PolicyToggle({
             checked ? "translate-x-5" : "translate-x-0.5"
           )}
         />
-      </button>
+      </Button>
     </div>
   );
 }

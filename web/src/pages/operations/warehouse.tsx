@@ -544,7 +544,7 @@ function MovementList({
 					<div className="flex flex-wrap items-center gap-1.5">
 						<span className="text-xs text-ink-soft">Status:</span>
 						{["ALL", "COMPLETED"].map((status) => (
-							<button
+							<Button unstyled
 								key={status}
 								type="button"
 								onClick={() => onStatusChange(status)}
@@ -556,7 +556,7 @@ function MovementList({
 								)}
 							>
 								{status === "ALL" ? "All" : "Completed"}
-							</button>
+							</Button>
 						))}
 					</div>
 				</div>

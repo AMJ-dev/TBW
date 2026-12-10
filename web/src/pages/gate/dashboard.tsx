@@ -122,12 +122,12 @@ export default function GateDashboardRoute() {
 							{data.locations.map((location) => {
 								const occupancy = location.capacity && location.capacity > 0 ? Math.min(100, location.occupied_units / location.capacity * 100) : null;
 								return (
-									<button key={location.id} type="button" onClick={() => setSelectedLocation(location)} aria-pressed={selectedLocation?.id === location.id} className={`rounded-lg p-3 text-left ring-1 transition hover:ring-orange/50 ${selectedLocation?.id === location.id ? "bg-orange/5 ring-orange/40" : "bg-sand/50 ring-line"}`}>
+									<Button unstyled key={location.id} type="button" onClick={() => setSelectedLocation(location)} aria-pressed={selectedLocation?.id === location.id} className={`rounded-lg p-3 text-left ring-1 transition hover:ring-orange/50 ${selectedLocation?.id === location.id ? "bg-orange/5 ring-orange/40" : "bg-sand/50 ring-line"}`}>
 										<div className="flex items-start justify-between gap-2"><div><p className="font-mono text-[10px] uppercase text-ink-soft">{location.kind.replaceAll("_", " ")}</p><p className="mt-1 font-semibold text-ink">{location.name}</p></div><span className="rounded bg-paper px-2 py-1 font-mono text-[10px] text-ink-soft">{location.code}</span></div>
 										<div className="mt-3 flex items-center justify-between text-[11px]"><span className="text-ink-soft">Occupied</span><span className="font-mono font-semibold text-ink">{location.occupied_units.toLocaleString()}{location.capacity_unit ? ` ${location.capacity_unit}` : ""}</span></div>
 										{occupancy !== null && <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-paper"><div className="h-full rounded-full bg-orange" style={{ width: `${occupancy}%` }} /></div>}
 										<p className="mt-1 text-right font-mono text-[10px] text-ink-soft">{location.capacity === null ? "Capacity not set" : `${location.occupied_units.toLocaleString()} / ${location.capacity.toLocaleString()} ${location.capacity_unit ?? "units"}`}</p>
-									</button>
+									</Button>
 								);
 							})}
 						</div>

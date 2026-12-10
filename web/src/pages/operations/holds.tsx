@@ -311,9 +311,9 @@ export default function OperationsHoldsRoute() {
 					<div className="flex flex-wrap items-center gap-2">
 						<span className="flex items-center gap-1 text-xs text-ink-soft"><Filter className="size-3.5" /> Status:</span>
 						{["ALL", "Active", "Released"].map((status) => (
-							<button key={status} onClick={() => setStatusFilter(status)} className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${statusFilter === status ? "bg-ink text-sand" : "bg-sand text-ink-soft hover:bg-sand-2 hover:text-ink"}`}>
+							<Button unstyled key={status} onClick={() => setStatusFilter(status)} className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${statusFilter === status ? "bg-ink text-sand" : "bg-sand text-ink-soft hover:bg-sand-2 hover:text-ink"}`}>
 								{status === "ALL" ? "All" : status}
-							</button>
+							</Button>
 						))}
 						<select aria-label="Filter by hold type" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} className="h-8 rounded-md border border-line bg-sand px-2 text-xs">
 							<option value="ALL">All types</option>

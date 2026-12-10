@@ -1070,7 +1070,7 @@ export default function AdminDocumentsConfigurationPage() {
 												key={location.id}
 												className="overflow-hidden rounded-xl bg-paper ring-1 ring-line"
 											>
-												<button
+												<Button unstyled
 													type="button"
 													onClick={() =>
 														setOpenLocationId(
@@ -1106,7 +1106,7 @@ export default function AdminDocumentsConfigurationPage() {
 															isOpen && "rotate-180"
 														)}
 													/>
-												</button>
+												</Button>
 
 												{isOpen && (
 													<div className="border-t border-line bg-sand/30 p-5">
@@ -1358,7 +1358,7 @@ function RuleToggle({
 	onChange: (checked: boolean) => void;
 }) {
 	return (
-		<button
+		<Button unstyled
 			type="button"
 			role="switch"
 			aria-checked={checked}
@@ -1395,6 +1395,6 @@ function RuleToggle({
 					)}
 				/>
 			</span>
-		</button>
+		</Button>
 	);
 }

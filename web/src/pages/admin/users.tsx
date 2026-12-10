@@ -321,7 +321,7 @@ export default function AdminUsersRoute() {
 							<Filter className="size-3.5" /> Filter:
 						</span>
 						{[["ALL", "All accounts"], ["system", "Terminal staff"], ["organisation", "Organisation users"], ["ADMIN", "Administrators"]].map(([cat, label]) => (
-							<button
+							<Button unstyled
 								key={cat}
 								onClick={() => setAccountFilter(cat)}
 								className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -331,7 +331,7 @@ export default function AdminUsersRoute() {
 								}`}
 							>
 								{label}
-							</button>
+							</Button>
 						))}
 					</div>
 				</div>

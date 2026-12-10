@@ -328,7 +328,7 @@ export default function AdminOrganisationsRoute() {
 									<Filter className="size-3.5" /> Type:
 								</span>
 								{["ALL", "importer", "agent", "transporter", "shipping_line"].map((t) => (
-									<button
+									<Button unstyled
 										key={t}
 										onClick={() => setTypeFilter(t)}
 										className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -338,7 +338,7 @@ export default function AdminOrganisationsRoute() {
 										}`}
 									>
 										{t === "ALL" ? "All" : typeLabel[t] ?? t}
-									</button>
+									</Button>
 								))}
 							</div>
 						</div>

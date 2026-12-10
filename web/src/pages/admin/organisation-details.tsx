@@ -809,7 +809,7 @@ export default function AdminOrganisationDetailsPage() {
 									</div>
 
 									<div className="mt-4 flex flex-wrap items-center gap-2">
-										<button
+										<Button unstyled
 											type="button"
 											onClick={() => setDocumentDecision(d.id, "approve")}
 											className={cn(
@@ -821,8 +821,8 @@ export default function AdminOrganisationDetailsPage() {
 										>
 											<Check className="size-3.5" />
 											Approve
-										</button>
-										<button
+										</Button>
+										<Button unstyled
 											type="button"
 											onClick={() => setDocumentDecision(d.id, "reject")}
 											className={cn(
@@ -834,7 +834,7 @@ export default function AdminOrganisationDetailsPage() {
 										>
 											<XCircle className="size-3.5" />
 											Reject
-										</button>
+										</Button>
 									</div>
 
 									{decision.mode === "reject" && (
@@ -982,7 +982,7 @@ export default function AdminOrganisationDetailsPage() {
 									? registrations.length
 									: null;
 							return (
-								<button
+								<Button unstyled
 									key={t.key}
 									type="button"
 									onClick={() => setTab(t.key)}
@@ -1007,7 +1007,7 @@ export default function AdminOrganisationDetailsPage() {
 											{badge}
 										</span>
 									)}
-								</button>
+								</Button>
 							);
 						})}
 					</div>

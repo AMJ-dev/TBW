@@ -448,7 +448,7 @@ export default function GateVehiclesRoute() {
 							<Filter className="size-4 text-ink-soft" />
 
 							{statusFilters.map((s) => (
-								<button
+								<Button unstyled
 									key={s}
 									type="button"
 									onClick={() => setStatusFilter(s)}
@@ -460,7 +460,7 @@ export default function GateVehiclesRoute() {
 									)}
 								>
 									{s === "all" ? "All" : s}
-								</button>
+								</Button>
 							))}
 						</div>
 					</div>

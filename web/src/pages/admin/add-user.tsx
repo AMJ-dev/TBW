@@ -213,7 +213,7 @@ export default function AdminAddUsersPage() {
 									const Icon = meta.icon;
 									const active = accountType === key;
 									return (
-										<button
+										<Button unstyled
 											key={key}
 											type="button"
 							onClick={() => { setAccountType(key); if (key !== "system") setIsSystemAdmin(false); }}
@@ -238,7 +238,7 @@ export default function AdminAddUsersPage() {
 											<p className="mt-2 text-[11px] leading-5 text-ink-soft">
 												{meta.detail}
 											</p>
-										</button>
+										</Button>
 									);
 								})}
 							</div>
@@ -300,13 +300,13 @@ export default function AdminAddUsersPage() {
 									) : orgsError ? (
 										<div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-coral">
 											{orgsError}
-											<button
+											<Button unstyled
 												type="button"
 												onClick={() => void fetchOrgs()}
 												className="font-semibold underline"
 											>
 												Retry
-											</button>
+											</Button>
 										</div>
 									) : (
 										<select

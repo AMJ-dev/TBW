@@ -382,23 +382,23 @@ const [pageView, setPageView] = useState<PageView>("LIST");
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <nav className="flex flex-wrap items-center gap-2 text-xs">
-          <button
+          <Button unstyled
             type="button"
             onClick={() => navigate("/portal")}
             className="text-ink-soft transition-colors hover:text-orange"
           >
             Portal
-          </button>
+          </Button>
 
           <ChevronRight className="size-3.5 text-ink-soft" />
 
-          <button
+          <Button unstyled
             type="button"
             onClick={() => navigate("/portal/documents")}
             className="text-ink-soft transition-colors hover:text-orange"
           >
             Documents
-          </button>
+          </Button>
 
           <ChevronRight className="size-3.5 text-ink-soft" />
 
@@ -562,7 +562,7 @@ const [pageView, setPageView] = useState<PageView>("LIST");
                     { label: "Changes Requested", value: "CHANGES_REQUESTED"},
                     { label: "Rejected", value: "REJECTED"},
                   ].map((item) => (
-                    <button
+                    <Button unstyled
                       key={item.value}
                       type="button"
                       onClick={() => setStatusFilter(item.value)}
@@ -573,7 +573,7 @@ const [pageView, setPageView] = useState<PageView>("LIST");
                       }`}
                     >
                       {item.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -868,14 +868,14 @@ const [pageView, setPageView] = useState<PageView>("LIST");
                 </label>
 
                 {uploadFile && (
-                  <button
+                  <Button unstyled
                     type="button"
                     disabled={uploading}
                     onClick={() => setUploadFile(null)}
                     className="mt-2 text-xs font-medium text-rose-600 hover:underline"
                   >
                     Remove selected file
-                  </button>
+                  </Button>
                 )}
               </div>
 

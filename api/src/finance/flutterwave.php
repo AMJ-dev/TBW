@@ -2,9 +2,9 @@
 
 require_once __DIR__ . "/common.php";
 
-function finance_flutterwave_config(PDO $conn, bool $requireEnabled = true): array
+function finance_flutterwave_config(bool $requireEnabled = true): array
 {
-    $config = finance_integration_credentials($conn, "payment_gateway");
+    $config = finance_integration_credentials("payment_gateway");
     $credentials = $config["credentials"];
     $privateKey = trim((string) ($credentials["private_key"] ?? ""));
     $publicKey = trim((string) ($credentials["public_key"] ?? ""));
@@ -48,7 +48,7 @@ function finance_flutterwave_request(string $method, string $path, string $priva
 function finance_settle_flutterwave_payment(PDO $conn, string $paymentReference, string $transactionId, ?string $organisationId = null): array
 {
     if (!preg_match('/^[0-9]{1,30}$/', $transactionId)) throw new InvalidArgumentException("Flutterwave returned an invalid transaction ID.");
-    $config = finance_flutterwave_config($conn, false);
+    $config = finance_flutterwave_config(false);
     finance_expire_stale_flutterwave_payments($conn);
     $paymentQuery = $conn->prepare("SELECT id, payment_reference, receipt_number, organisation_id, invoice_id, amount, currency, method, status, provider_transaction_id, created_by FROM finance_payments WHERE payment_reference = :reference LIMIT 1");
     $paymentQuery->execute([":reference" => $paymentReference]);
@@ -63,7 +63,7 @@ function finance_settle_flutterwave_payment(PDO $conn, string $paymentReference,
     if (!in_array($payment["status"], ["PENDING", "FAILED"], true)) throw new InvalidArgumentException("This payment is no longer awaiting confirmation.");
 
     if (!function_exists("verify_flutterwave")) throw new RuntimeException("Flutterwave verification helper is unavailable.");
-    $verification = verify_flutterwave($paymentReference, $transactionId, (float) $payment["amount"], $config["private_key"]);
+    $verification = verify_flutterwave($paymentReference, $transactionId, (float) $payment["amount"]);
     if (!is_array($verification) || ($verification["status"] ?? false) !== true) {
         throw new InvalidArgumentException((string) ($verification["message"] ?? "Flutterwave could not verify this payment."));
     }

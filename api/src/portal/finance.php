@@ -92,7 +92,7 @@ if ($method === "GET") {
             if (!$canViewPayments) $payments = [];
         }
 
-        $gateway = finance_integration_credentials($conn, "payment_gateway");
+        $gateway = finance_integration_credentials("payment_gateway");
         $gatewayCredentials = $gateway["credentials"];
         $cardEnabled = $gateway["enabled"] && trim((string) ($gatewayCredentials["private_key"] ?? "")) !== "" && trim((string) ($gatewayCredentials["public_key"] ?? "")) !== "";
         $bankAccounts = finance_bank_accounts($conn);

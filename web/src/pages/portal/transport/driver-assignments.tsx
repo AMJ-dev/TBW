@@ -384,7 +384,7 @@ export default function GateDriverAssignmentsPage() {
 						<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
 							View by
 						</span>
-						<button
+						<Button unstyled
 							type="button"
 							onClick={() => setMode("driver-first")}
 							className={cn(
@@ -396,8 +396,8 @@ export default function GateDriverAssignmentsPage() {
 						>
 							<User className="size-3.5" />
 							Driver → vehicle
-						</button>
-						<button
+						</Button>
+						<Button unstyled
 							type="button"
 							onClick={() => setMode("vehicle-first")}
 							className={cn(
@@ -409,7 +409,7 @@ export default function GateDriverAssignmentsPage() {
 						>
 							<Truck className="size-3.5" />
 							Vehicle → driver
-						</button>
+						</Button>
 					</div>
 
 					<section className="rounded-xl bg-paper ring-1 ring-line">
@@ -426,7 +426,7 @@ export default function GateDriverAssignmentsPage() {
 							<div className="flex flex-wrap items-center gap-2">
 								<Filter className="size-4 text-ink-soft" />
 								{statusFilters.map((s) => (
-									<button
+									<Button unstyled
 										key={s}
 										type="button"
 										onClick={() => setStatusFilter(s)}
@@ -438,7 +438,7 @@ export default function GateDriverAssignmentsPage() {
 										)}
 									>
 										{s === "all" ? "All" : s}
-									</button>
+									</Button>
 								))}
 							</div>
 						</div>
@@ -840,7 +840,7 @@ function AssignPicker({
 							results.map((v) => {
 								const isSelected = selected === v.id;
 								return (
-									<button
+									<Button unstyled
 										key={v.id}
 										type="button"
 										onClick={() => setSelected(v.id)}
@@ -879,7 +879,7 @@ function AssignPicker({
 												{v.make} {v.model} · {v.transporter}
 											</span>
 										</span>
-									</button>
+									</Button>
 								);
 							})
 						)}

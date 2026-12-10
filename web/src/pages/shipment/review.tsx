@@ -334,7 +334,7 @@ export default function OperationsReviewPage() {
 								{ key: "EXPECTED", label: "Approved" },
 								{ key: "REJECTED", label: "Rejected" },
 							].map((option) => (
-								<button
+								<Button unstyled
 									key={option.key}
 									type="button"
 									onClick={() => handleStatusFilter(option.key)}
@@ -346,7 +346,7 @@ export default function OperationsReviewPage() {
 									)}
 								>
 									{option.label}
-								</button>
+								</Button>
 							))}
 						</div>
 					</div>
@@ -489,7 +489,7 @@ export default function OperationsReviewPage() {
 																		{statusLabel(shipment.manifest_status)}
 																	</span>
 
-																	<button
+																	<Button unstyled
 																		type="button"
 																		onClick={(event) => {
 																			event.stopPropagation();
@@ -508,7 +508,7 @@ export default function OperationsReviewPage() {
 																				<ChevronDown className="size-3.5" />
 																			</>
 																		)}
-																	</button>
+																	</Button>
 																</div>
 															) : (
 																<div className="space-y-1">

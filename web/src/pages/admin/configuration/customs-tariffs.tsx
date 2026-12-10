@@ -520,34 +520,34 @@ function AdminCustomsTariffsConfigurationPage() {
 							aria-label="Breadcrumb"
 							className="flex flex-wrap items-center gap-1.5 text-xs text-ink-soft"
 						>
-							<button
+							<Button unstyled
 								type="button"
 								onClick={goBackToConfiguration}
 								className="font-medium transition hover:text-carmine"
 							>
 								Admin
-							</button>
+							</Button>
 							<span aria-hidden="true">/</span>
-							<button
+							<Button unstyled
 								type="button"
 								onClick={goBackToConfiguration}
 								className="cursor-pointer font-medium transition hover:text-carmine"
 							>
 								Configuration
-							</button>
+							</Button>
 							<span aria-hidden="true">/</span>
 							<span className="font-semibold text-ink">Customs Tariffs</span>
 						</nav>
 					</div>
 
-					<button
+					<Button unstyled
 						type="button"
 						onClick={goBackToConfiguration}
 						className="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg border border-sand-200 bg-white px-3 py-2 text-xs font-semibold text-ink transition hover:border-carmine/30 hover:bg-carmine/5 hover:text-carmine sm:self-auto"
 					>
 						<ArrowLeft className="h-3.5 w-3.5" />
 						Back to Configuration
-					</button>
+					</Button>
 				</div>
 
 				<AnimatePresence mode="wait" initial={false}>
@@ -615,14 +615,14 @@ function AdminCustomsTariffsConfigurationPage() {
 										<span>{notice.message}</span>
 									</div>
 
-									<button
+									<Button unstyled
 										type="button"
 										onClick={() => setNotice(null)}
 										className="shrink-0 opacity-70 transition hover:opacity-100"
 										aria-label="Dismiss notification"
 									>
 										<X className="h-4 w-4" />
-									</button>
+									</Button>
 								</div>
 							)}
 
@@ -857,14 +857,14 @@ function AdminCustomsTariffsConfigurationPage() {
 																</td>
 
 																<td className="px-5 py-4 text-right align-top">
-																	<button
+																	<Button unstyled
 																		type="button"
 																		onClick={() => openEditPage(tariff)}
 																		className="cursor-pointer inline-flex items-center gap-2 rounded-lg border border-sand-200 px-3 py-2 text-xs font-semibold text-ink transition hover:border-carmine/30 hover:bg-carmine/5 hover:text-carmine"
 																	>
 																		<Pencil className="h-3.5 w-3.5" />
 																		Edit
-																	</button>
+																	</Button>
 																</td>
 															</tr>
 														);
@@ -891,7 +891,7 @@ function AdminCustomsTariffsConfigurationPage() {
 											</p>
 
 											<div className="flex items-center gap-2">
-												<button
+												<Button unstyled
 													type="button"
 													disabled={page <= 1}
 													onClick={() => setPage((current) => current - 1)}
@@ -899,13 +899,13 @@ function AdminCustomsTariffsConfigurationPage() {
 													aria-label="Previous page"
 												>
 													<ChevronLeft className="h-4 w-4" />
-												</button>
+												</Button>
 
 												<span className="min-w-20 text-center text-sm text-ink-soft">
 													Page {page} of {totalPages}
 												</span>
 
-												<button
+												<Button unstyled
 													type="button"
 													disabled={page >= totalPages}
 													onClick={() => setPage((current) => current + 1)}
@@ -913,7 +913,7 @@ function AdminCustomsTariffsConfigurationPage() {
 													aria-label="Next page"
 												>
 													<ChevronRight className="h-4 w-4" />
-												</button>
+												</Button>
 											</div>
 										</div>
 									</>
@@ -944,14 +944,14 @@ function AdminCustomsTariffsConfigurationPage() {
 							className="space-y-6"
 						>
 							<div>
-								<button
+								<Button unstyled
 									type="button"
 									onClick={closeFormPage}
 									className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-ink-soft transition hover:text-carmine"
 								>
 									<ArrowLeft className="h-4 w-4" />
 									Back to Tariffs
-								</button>
+								</Button>
 
 								<div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
 									<div>

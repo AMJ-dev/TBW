@@ -690,7 +690,7 @@ function DocumentUpload({
 					{file && (
 						<div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-paper px-3 py-2 ring-1 ring-line">
 							<p className="min-w-0 truncate text-xs font-medium text-ink">{file.name}</p>
-							<button
+							<Button unstyled
 								type="button"
 								onClick={() => onChange(null)}
 								disabled={disabled}
@@ -698,7 +698,7 @@ function DocumentUpload({
 								className="grid size-7 shrink-0 place-items-center rounded-md text-ink-soft transition hover:bg-sand hover:text-coral"
 							>
 								<X className="size-4" />
-							</button>
+							</Button>
 						</div>
 					)}
 				</div>

@@ -127,7 +127,7 @@ function Toggle({
     label: string;
 }) {
     return (
-        <button
+        <Button unstyled
             type="button"
             role="switch"
             aria-checked={checked}
@@ -144,7 +144,7 @@ function Toggle({
                     checked ? "translate-x-5" : "translate-x-0.5"
                 )}
             />
-        </button>
+        </Button>
     );
 }
 
@@ -710,7 +710,7 @@ export default function AdminIntegrationsConfigurationPage() {
                                             <Icon className="size-5" />
                                         </div>
 
-                                        <button
+                                        <Button unstyled
                                             type="button"
                                             onClick={() =>
                                                 toggleExpanded(integration.id)
@@ -744,7 +744,7 @@ export default function AdminIntegrationsConfigurationPage() {
                                             <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-ink-soft">
                                                 {integration.category}
                                             </p>
-                                        </button>
+                                        </Button>
 
                                         <div className="flex items-center gap-3">
                                             <Toggle
@@ -758,7 +758,7 @@ export default function AdminIntegrationsConfigurationPage() {
                                                 label={`Enable ${integration.name}`}
                                             />
 
-                                            <button
+                                            <Button unstyled
                                                 type="button"
                                                 onClick={() =>
                                                     toggleExpanded(integration.id)
@@ -776,7 +776,7 @@ export default function AdminIntegrationsConfigurationPage() {
                                                         isExpanded && "rotate-180"
                                                     )}
                                                 />
-                                            </button>
+                                            </Button>
                                         </div>
                                     </div>
 
@@ -880,7 +880,7 @@ export default function AdminIntegrationsConfigurationPage() {
                                                                             />
 
                                                                             {isSecret && (
-                                                                                <button
+                                                                                <Button unstyled
                                                                                     type="button"
                                                                                     onClick={() =>
                                                                                         toggleReveal(
@@ -899,7 +899,7 @@ export default function AdminIntegrationsConfigurationPage() {
                                                                                     ) : (
                                                                                         <Eye className="size-4" />
                                                                                     )}
-                                                                                </button>
+                                                                                </Button>
                                                                             )}
                                                                         </div>
                                                                     </label>

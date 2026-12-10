@@ -379,14 +379,14 @@ export default function EditProfilePage() {
 										</label>
 
 										{(avatarPreview || (original.pics && !removeAvatar)) && (
-											<button
+											<Button unstyled
 												type="button"
 												onClick={handleRemoveAvatar}
 												className="inline-flex items-center gap-2 rounded-md border border-line bg-paper px-3.5 py-2 text-[12px] font-semibold text-carmine transition-colors hover:bg-carmine/10"
 											>
 												<Trash2 className="size-3.5" />
 												Remove
-											</button>
+											</Button>
 										)}
 									</div>
 								</div>
@@ -492,7 +492,7 @@ export default function EditProfilePage() {
 						</div>
 
 						<div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
-							<button
+							<Button unstyled
 								type="button"
 								onClick={handleDiscard}
 								disabled={!isDirty || submitting}
@@ -505,7 +505,7 @@ export default function EditProfilePage() {
 							>
 								<X className="size-3.5" />
 								Discard changes
-							</button>
+							</Button>
 							<Button
 								type="submit"
 								disabled={!canSubmit || uploadingAvatar}

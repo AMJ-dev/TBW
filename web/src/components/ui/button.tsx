@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 import { useContext } from "react";
 import { useLocation } from "react-router-dom";
 import UserContext from "@/lib/userContext";
-import { accessPageForPath } from "@/lib/accessCatalog";
+import { accessActionForPath, accessPageForPath } from "@/lib/accessCatalog";
+import { inferAccessAction } from "@/lib/accessActions";
 
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
@@ -42,54 +43,46 @@ function buttonText(node: React.ReactNode): string {
   return "";
 }
 
-function inferButtonAction(label: string): string | null {
-  const text = label.toLowerCase().replace(/\s+/g, " ").trim();
-  if (!text) return null;
-	if (/\b(export|download)\b/.test(text)) return "export";
-	if (/\bnew intake\b/.test(text)) return "new_intake";
-	if (/\bnew receiving\b|\b(?:save|submit|confirm|complete) receiving\b/.test(text)) return "new_receiving";
-	if (/\bnew placement\b|\b(?:save|submit|complete) placement\b/.test(text)) return "new_placement";
-	if (/\bapprove\b/.test(text)) return "approve";
-	if (/\breject\b/.test(text)) return "reject";
-	if (/\bmanage two.factor\b/.test(text)) return "edit";
-	if (/\b(?:suspend|reactivate|reset mfa)\b/.test(text)) return "manage";
-	if (/\b(?:submit|save) (?:document )?review\b/.test(text)) return "edit";
-	if (/\bmanage\b/.test(text)) return "manage";
-	if (/\b(search|filter|refresh|retry|try again|print|view|open|details|back|close|cancel|clear|all|next|previous|continue|help|copy|select|profile|notifications|logout|sign out|generate report|run report|preview)\b/.test(text)) return "view";
-  if (/\breport\b/.test(text) && /\b(generate|run|preview|download|export)\b/.test(text)) return "view";
-  if (/\b(delete|remove|revoke|erase)\b/.test(text)) return "delete";
-  if (/\b(add|create|new|invite|book|upload|record|pay|issue|apply|submit|remittance)\b/.test(text)) return "add";
-  if (/\b(edit|update|save|approve|reject|release|transition|start|finish|review|verify|reconcile|change|resolve|flag|suspend|assign|unassign|admit|refer|complete|receive|gate.in|gate.out)\b/.test(text)) return "edit";
-  return null;
-}
-
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  unstyled?: boolean;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const { my_details, hasPermission, hasAnyPermission } = useContext(UserContext);
+  ({ className, variant, size, asChild = false, unstyled = false, ...props }, ref) => {
+	const { my_details, hasPermission } = useContext(UserContext);
     const location = useLocation();
     const administrator = Boolean(my_details?.is_system_admin || my_details?.is_organisation_admin);
-    if (my_details?.access_control_enabled && !administrator) {
+	if (!administrator) {
 		const childProps = asChild && React.isValidElement(props.children)
-			? (props.children.props as { to?: unknown })
+			? (props.children.props as { to?: unknown; "data-access-action"?: unknown })
 			: undefined;
 		const destination = typeof childProps?.to === "string" ? childProps.to.split(/[?#]/, 1)[0] : "";
 		const page = accessPageForPath(destination || location.pathname, my_details?.access_pages);
       if (page) {
-        const label = `${props["aria-label"] ?? ""} ${buttonText(props.children)}`;
-			const action = (props as typeof props & { "data-access-action"?: string })["data-access-action"] || inferButtonAction(label);
-        if (action && !hasPermission(`acl:${page}:${action}`)) return null;
-        const isSubmit = props.type === "submit" || (!asChild && props.type === undefined && typeof props.onClick !== "function");
-        if (isSubmit && !action && !hasAnyPermission([`acl:${page}:add`, `acl:${page}:edit`, `acl:${page}:delete`])) return null;
+        const label = `${props["aria-label"] ?? ""} ${props.title ?? ""} ${buttonText(props.children)}`;
+		const explicitAction = (props as typeof props & { "data-access-action"?: string })["data-access-action"]
+			|| (typeof childProps?.["data-access-action"] === "string" ? childProps["data-access-action"] : undefined);
+		const pageActions = my_details?.access_pages?.find((item) => item.key === page)?.actions ?? [];
+		const isSubmit = props.type === "submit" || (!asChild && props.type === undefined && typeof props.onClick !== "function");
+		const pathAction = accessActionForPath(destination || location.pathname);
+		let inferredAction = props.role === "switch" ? "edit" : inferAccessAction(label, pageActions);
+		if (isSubmit && inferredAction === "edit" && pageActions.includes("add") && !pageActions.includes("edit")) inferredAction = "add";
+		const action = explicitAction || (pathAction && (isSubmit || inferredAction !== "view") ? pathAction : inferredAction || pathAction);
+		if (!hasPermission(`acl:${page}:view`)) return null;
+		if (action && !hasPermission(`acl:${page}:${action}`)) return null;
+		const readOnlySubmit = explicitAction === "view" || /\b(search|filter|generate report|run report|preview report)\b/i.test(label);
+		if (isSubmit && (!action || action === "view") && !readOnlySubmit) {
+			const mutableActions = pageActions.filter((candidate) => !["view", "export"].includes(candidate));
+			const submitAction = pathAction && pathAction !== "view" ? pathAction : mutableActions.length === 1 ? mutableActions[0] : null;
+			if (!submitAction || !hasPermission(`acl:${page}:${submitAction}`)) return null;
+		}
       }
     }
     const Comp = asChild ? Slot : "button";
     return (
-      <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
+      <Comp className={unstyled ? cn(className) : cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
     );
   },
 );

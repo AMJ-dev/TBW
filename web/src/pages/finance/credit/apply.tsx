@@ -389,7 +389,7 @@ export default function FinanceCreditApplyRoute() {
 
 									return (
 										<li key={item.key}>
-											<button
+											<Button unstyled
 												type="button"
 												onClick={() => {
 													if (done) setStep(item.key);
@@ -423,7 +423,7 @@ export default function FinanceCreditApplyRoute() {
 														{item.detail}
 													</span>
 												</span>
-											</button>
+											</Button>
 										</li>
 									);
 								})}
@@ -533,7 +533,7 @@ export default function FinanceCreditApplyRoute() {
 														const active = selectedTierId === item.id;
 
 														return (
-															<button
+															<Button unstyled
 																key={item.id}
 																type="button"
 																onClick={() => {
@@ -590,7 +590,7 @@ export default function FinanceCreditApplyRoute() {
 																>
 																	<Check className="size-3" />
 																</span>
-															</button>
+															</Button>
 														);
 													})}
 												</div>
@@ -601,13 +601,13 @@ export default function FinanceCreditApplyRoute() {
 									<p className="font-mono text-[10px] text-ink-soft">
 										Showing {visibleTiers.length} of {filteredTiers.length} tiers
 									</p>
-									<button
+									<Button unstyled
 										type="button"
 										onClick={() => setShowTierList((value) => !value)}
 										className="text-[11px] font-semibold text-orange-deep"
 									>
 										{showTierList ? "Show less" : "Show list"}
-									</button>
+									</Button>
 								</div>
 							)}
 										</div>
@@ -682,7 +682,7 @@ export default function FinanceCreditApplyRoute() {
 											</p>
 										</div>
 
-										<button
+										<Button unstyled
 											type="button"
 											onClick={() => setShowTierList((value) => !value)}
 											className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-orange-deep"
@@ -694,7 +694,7 @@ export default function FinanceCreditApplyRoute() {
 													!showTierList && "-rotate-90"
 												)}
 											/>
-										</button>
+										</Button>
 									</div>
 								)}
 

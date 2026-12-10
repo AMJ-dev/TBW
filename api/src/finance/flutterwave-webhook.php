@@ -13,7 +13,7 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST") {
 }
 
 try {
-    $config = finance_flutterwave_config($conn, false);
+    $config = finance_flutterwave_config(false);
     $receivedHash = (string) ($_SERVER["HTTP_VERIF_HASH"] ?? "");
     if ($config["webhook_secret"] === "" || $receivedHash === "" || !hash_equals($config["webhook_secret"], $receivedHash)) {
         http_response_code(401);

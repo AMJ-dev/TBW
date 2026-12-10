@@ -68,3 +68,50 @@ const pageActionLabels: Record<string, Record<string, string>> = {
 export function accessActionLabel(pageKey: string, actionKey: string): string {
 	return pageActionLabels[pageKey]?.[actionKey] ?? genericActionLabels[actionKey] ?? actionKey.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
+
+const compatibleActions: Record<string, string[]> = {
+	add: ["new_intake", "new_receiving", "new_placement"],
+	new_intake: ["add"],
+	new_receiving: ["add"],
+	new_placement: ["add"],
+	edit: ["manage", "new_intake", "new_receiving", "new_placement"],
+	manage: ["edit"],
+	approve: ["edit"],
+	reject: ["edit"],
+	delete: ["manage", "edit", "new_intake", "new_receiving", "new_placement"],
+	book: ["add"],
+	pay: ["add"],
+	upload: ["add"],
+	issue: ["add"],
+	invite: ["add", "manage"],
+	assign: ["edit"],
+};
+
+/** Infer the catalog action represented by a control's visible label. */
+export function inferAccessAction(label: string, pageActions: string[] = []): string | null {
+	const text = label.toLowerCase().replace(/\s+/g, " ").trim();
+	if (!text) return null;
+	if (/^(all|new|pending|active|inactive|completed|failed|issued|paid|unpaid|overdue|cancelled|canceled|rejected|approved|released|draft|open|closed|reviewed|scheduled|processing|unallocated|available|unavailable|verified|unverified|invited|suspended|expired|passed)$/.test(text)) return "view";
+	let action: string | null = null;
+
+	if (/\b(export|download)\b/.test(text)) action = "export";
+	else if (/\bnew intake\b|\b(?:start|submit) intake\b/.test(text)) action = "new_intake";
+	else if (/\bnew receiving\b|\b(?:save|submit|confirm|complete) receiving\b/.test(text)) action = "new_receiving";
+	else if (/\bnew placement\b|\b(?:save|submit|complete) placement\b/.test(text)) action = "new_placement";
+	else if (/\bapprove\b/.test(text)) action = "approve";
+	else if (/\breject\b/.test(text)) action = "reject";
+	else if (/\b(?:suspend|reactivate|reset mfa|manage users?|manage user|manage)\b/.test(text)) action = "manage";
+	else if (/\b(delete|remove|revoke|erase)\b/.test(text)) action = "delete";
+	else if (/\b(book|schedule)\b/.test(text)) action = "book";
+	else if (/\b(pay|payment|remittance)\b/.test(text)) action = "pay";
+	else if (/\bupload\b/.test(text)) action = "upload";
+	else if (/\b(issue|create|add|invite|new|record|apply|submit)\b/.test(text)) action = /\b(invite|resend invite)\b/.test(text) ? "invite" : "add";
+	else if (/\b(assign|unassign)\b/.test(text)) action = "assign";
+	else if (/\b(enable|disable|activate|deactivate|toggle|switch)\b/.test(text)) action = "edit";
+	else if (/\b(manage two.factor|edit|update|save|release|transition|start|finish|review|verify|reconcile|change|resolve|flag|admit|refer|complete|receive|gate.in|gate.out)\b/.test(text)) action = "edit";
+	else if (/\b(search|filter|refresh|retry|try again|print|view|open|details|back|close|cancel|clear|all|next|previous|continue|help|copy|select|profile|notifications|logout|sign out|generate report|run report|preview)\b/.test(text)) action = "view";
+	else if (/\breport\b/.test(text)) action = "view";
+
+	if (!action || pageActions.length === 0 || pageActions.includes(action)) return action;
+	return compatibleActions[action]?.find((candidate) => pageActions.includes(candidate)) ?? action;
+}

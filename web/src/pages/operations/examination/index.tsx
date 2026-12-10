@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@/components/router-link";
@@ -294,7 +295,7 @@ export default function ExaminationsPage() {
 
 					<div className="flex gap-5 overflow-x-auto border-b border-line px-4">
 						{tabs.map((tab) => (
-							<button
+							<Button unstyled
 								type="button"
 								key={tab.value}
 								onClick={() => {
@@ -324,7 +325,7 @@ export default function ExaminationsPage() {
 										className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-orange"
 									/>
 								)}
-							</button>
+							</Button>
 						))}
 					</div>
 
@@ -470,27 +471,27 @@ export default function ExaminationsPage() {
 						</p>
 
 						<div className="flex items-center gap-2">
-							<button
+							<Button unstyled
 								type="button"
 								disabled={page <= 1 || loading}
 								onClick={() => setPage((current) => current - 1)}
 								className="cursor-pointer rounded-lg border border-line px-3 py-2 text-xs font-medium text-ink transition hover:bg-sand disabled:cursor-not-allowed disabled:opacity-40"
 							>
 								Previous
-							</button>
+							</Button>
 
 							<span className="px-2 text-xs text-ink-soft">
 								{page} / {totalPages}
 							</span>
 
-							<button
+							<Button unstyled
 								type="button"
 								disabled={page >= totalPages || loading}
 								onClick={() => setPage((current) => current + 1)}
 								className="cursor-pointer rounded-lg border border-line px-3 py-2 text-xs font-medium text-ink transition hover:bg-sand disabled:cursor-not-allowed disabled:opacity-40"
 							>
 								Next
-							</button>
+							</Button>
 						</div>
 					</div>
 				</div>

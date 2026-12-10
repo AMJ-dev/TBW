@@ -462,7 +462,7 @@ export function AppShell({
 			const pageKey = to.startsWith("/portal") ? "portal.access_control" : "admin.access_control";
 			return administrator || hasPermission(`acl:${pageKey}:view`);
 		}
-		if (!my_details?.access_control_enabled || administrator) return true;
+		if (administrator) return true;
 		const key = accessPageForPath(to, my_details?.access_pages);
 		if (to === "/admin/configuration") {
 			const configKeys = (my_details?.access_pages ?? []).map((page) => page.key).filter((pageKey) => pageKey.startsWith("admin.configuration."));
