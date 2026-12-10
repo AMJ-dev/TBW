@@ -4,12 +4,10 @@
     $fullName = trim($_POST["full_name"] ?? "");
     $email = strtolower(trim($_POST["email"] ?? ""));
     $phone = trim($_POST["phone"] ?? "");
-    $roleId = trim($_POST["role_id"] ?? "");
-
-    if ($fullName === "" || $email === "" || $phone === "" || $roleId === "") {
+    if ($fullName === "" || $email === "" || $phone === "") {
         echo json_encode([
             "error" => true,
-            "data" => "Full name, email, phone and role are required",
+            "data" => "Full name, email and phone are required",
             "code" => null
         ]);
         exit;
@@ -38,44 +36,6 @@
 
     try {
         $conn->beginTransaction();
-
-        $stmt = $conn->prepare("
-            SELECT
-                id,
-                role_key,
-                role_name,
-                scope,
-                is_active
-            FROM roles
-            WHERE id = :id
-            LIMIT 1
-        ");
-
-        $stmt->execute([
-            ":id" => $roleId
-        ]);
-
-        $role = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$role) {
-            $conn->rollBack();
-            echo json_encode([
-                "error" => true,
-                "data" => "Role not found",
-                "code" => null
-            ]);
-            exit;
-        }
-
-        if ((int)$role["is_active"] !== 1 || $role["scope"] !== "organisation") {
-            $conn->rollBack();
-            echo json_encode([
-                "error" => true,
-                "data" => "Selected role is not available",
-                "code" => null
-            ]);
-            exit;
-        }
 
         $stmt = $conn->prepare("
             SELECT
@@ -189,6 +149,7 @@
                     phone = :phone,
                     account_type = 'organisation',
                     organisation_id = :organisation_id,
+                    access_control_enabled = 1,
                     account_status = 'pending_approval'
                 WHERE id = :id
             ");
@@ -208,6 +169,7 @@
                     id,
                     organisation_id,
                     account_type,
+                    access_control_enabled,
                     full_name,
                     email,
                     phone,
@@ -217,6 +179,7 @@
                     :id,
                     :organisation_id,
                     'organisation',
+                    1,
                     :full_name,
                     :email,
                     :phone,
@@ -241,7 +204,6 @@
             $stmt = $conn->prepare("
                 UPDATE organisation_members
                 SET
-                    role_id = :role_id,
                     membership_status = 'pending',
                     invited_by = :invited_by,
                     joined_at = NULL
@@ -249,7 +211,6 @@
             ");
 
             $stmt->execute([
-                ":role_id" => $roleId,
                 ":invited_by" => $invitedBy,
                 ":id" => $member["id"]
             ]);
@@ -259,14 +220,12 @@
                     id,
                     organisation_id,
                     user_id,
-                    role_id,
                     membership_status,
                     invited_by
                 ) VALUES (
                     :id,
                     :organisation_id,
                     :user_id,
-                    :role_id,
                     'pending',
                     :invited_by
                 )
@@ -276,7 +235,6 @@
                 ":id" => generateId(),
                 ":organisation_id" => $organisationId,
                 ":user_id" => $userId,
-                ":role_id" => $roleId,
                 ":invited_by" => $invitedBy
             ]);
         }
@@ -347,10 +305,10 @@
                 <tr>
                     <td bgcolor='#FAF0E3' style='background-color:#FAF0E3;border:1px solid #E8D9C2;border-radius:12px;padding:20px;'>
                         <div style='font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#8C7C69;margin-bottom:8px;'>
-                            Assigned account role
+                            Organisation access
                         </div>
                         <div style='font-size:17px;font-weight:700;color:#2B2A28;'>
-                            " . htmlspecialchars($role["role_name"], ENT_QUOTES, "UTF-8") . "
+                            Access will be assigned by your organisation administrator.
                         </div>
                     </td>
                 </tr>

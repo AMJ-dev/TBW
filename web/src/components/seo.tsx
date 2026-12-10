@@ -39,9 +39,9 @@ const seoByPath: Record<string, { title: string; description: string }> = {
 			"Contact TRÏNŪ about bonded terminal operations, cargo handling, and stakeholder support.",
 	},
 	"/verify": {
-		title: "Verify a Document | TRÏNŪ",
+		title: "Verify a Gate Pass | TRÏNŪ",
 		description:
-			"Verify the integrity of a document reference without exposing sensitive cargo information.",
+			"Check a TRÏNŪ gate-pass reference against its current terminal record without exposing driver, vehicle, organisation, or cargo details.",
 	},
 	"/news": {
 		title: "News & Notices | TRÏNŪ",

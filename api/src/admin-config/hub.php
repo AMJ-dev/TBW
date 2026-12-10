@@ -1,5 +1,6 @@
 <?php
     require_once dirname(__DIR__, 2) . "/include/verify-user.php";
+    require_once dirname(__DIR__, 2) . "/include/access-control.php";
 
     try {
         $userId = trim((string)($my_details->id ?? ""));
@@ -14,30 +15,19 @@
             exit;
         }
 
-        $isSystemAdmin = false;
+        $isSystemAdmin = ($my_details->account_type ?? "") === "system" && (bool)($my_details->is_system_admin ?? false);
 
-        if (!empty($my_details->system_role_id)) {
-            $stmt = $conn->prepare("
-                SELECT role_key
-                FROM roles
-                WHERE id = :role_id
-                AND scope = 'system'
-                AND is_active = 1
-                LIMIT 1
-            ");
-
-            $stmt->execute([
-                ":role_id" => $my_details->system_role_id
-            ]);
-
-            $systemRole = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if ($systemRole && $systemRole["role_key"] === "system_admin") {
-                $isSystemAdmin = true;
+        $canViewAnyConfiguration = false;
+        if (!$isSystemAdmin && !empty($my_details->access_control_enabled)) {
+            foreach (access_control_catalog($conn, "system", null)["system"] as $page) {
+                if (str_starts_with($page["key"], "admin.configuration.") && access_control_has_page_permission($conn, $my_details, $page["key"], "view")) {
+                    $canViewAnyConfiguration = true;
+                    break;
+                }
             }
         }
 
-        if (!$isSystemAdmin) {
+        if (!$isSystemAdmin && !$canViewAnyConfiguration) {
             echo json_encode([
                 "error" => true,
                 "data" => "You do not have permission to access system configuration",
@@ -50,7 +40,7 @@
         $activeUsers = 0;
         $mfaUsers = 0;
         $organisationCount = 0;
-        $roleCount = 0;
+        $accessGroupCount = 0;
 
         $stmt = $conn->query("
             SELECT
@@ -79,17 +69,7 @@
             $organisationCount = (int)$organisationStats["total"];
         }
 
-        $stmt = $conn->query("
-            SELECT COUNT(*) AS total
-            FROM roles
-            WHERE is_active = 1
-        ");
-
-        $roleStats = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if ($roleStats) {
-            $roleCount = (int)$roleStats["total"];
-        }
+        $accessGroupCount = (int)$conn->query("SELECT COUNT(*) FROM access_groups")->fetchColumn();
 
         $sections = [
             [
@@ -338,10 +318,10 @@
                 "icon" => "Building2"
             ],
             [
-                "key" => "active_roles",
-                "label" => "Active Roles",
-                "value" => number_format($roleCount),
-                "detail" => "System and organisation roles",
+                "key" => "access_groups",
+                "label" => "Access Groups",
+                "value" => number_format($accessGroupCount),
+                "detail" => "Named access groups",
                 "tone" => "warning",
                 "icon" => "ShieldCheck"
             ]

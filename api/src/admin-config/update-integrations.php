@@ -1,5 +1,6 @@
 <?php
-    require_once dirname(__DIR__, 2) . "/include/verify-user.php";
+    require_once dirname(__DIR__) . "/finance/common.php";
+    finance_require_system_admin();
 
     
     if ($_SERVER["REQUEST_METHOD"] !== "POST") {
@@ -378,48 +379,25 @@
                 }
 
                 $country = strtoupper(trim((string) ($account["country"] ?? $account["countryCode"] ?? "")));
-                $country = in_array($country, ["NIGERIA", "NG"], true) ? "NG" :
-                    (in_array($country, ["UNITED STATES", "UNITED STATES OF AMERICA", "US", "USA"], true) ? "US" : "");
+                $country = in_array($country, ["NIGERIA", "NG"], true) ? "NG" : "";
 
                 $bankName = trim((string) ($account["bankName"] ?? $account["bank_name"] ?? ""));
                 $accountName = trim((string) ($account["accountName"] ?? $account["account_name"] ?? ""));
                 $accountNumber = preg_replace('/\\s+/', '', (string) ($account["accountNumber"] ?? $account["account_number"] ?? ""));
-                $currency = strtoupper(trim((string) ($account["currency"] ?? ($country === "NG" ? "NGN" : "USD"))));
+                $currency = strtoupper(trim((string) ($account["currency"] ?? "NGN")));
                 $swiftCode = strtoupper(trim((string) ($account["swiftCode"] ?? $account["swift_code"] ?? "")));
                 $bankCode = trim((string) ($account["bankCode"] ?? $account["bank_code"] ?? ""));
                 $routingNumber = preg_replace('/\\s+/', '', (string) ($account["routingNumber"] ?? $account["routing_number"] ?? ""));
                 $accountType = strtolower(trim((string) ($account["accountType"] ?? $account["account_type"] ?? "")));
 
                 if ($country === "" || $bankName === "" || $accountName === "" || $accountNumber === "") {
-                    throw new InvalidArgumentException("Country, bank name, account name and account number are required for each bank account.");
+                    throw new InvalidArgumentException("Nigeria, bank name, account name and account number are required for each bank account.");
                 }
-
-                if ($country === "NG") {
-                    if (!preg_match('/^\\d{10}$/', $accountNumber)) {
-                        throw new InvalidArgumentException("Nigerian bank account numbers must contain exactly 10 digits.");
-                    }
-
-                    if (!in_array($currency, ["NGN", "USD"], true)) {
-                        throw new InvalidArgumentException("Invalid currency for a Nigerian bank account.");
-                    }
+                if (!preg_match('/^\\d{10}$/', $accountNumber)) {
+                    throw new InvalidArgumentException("Nigerian bank account numbers must contain exactly 10 digits.");
                 }
-
-                if ($country === "US") {
-                    if (!preg_match('/^\\d{4,17}$/', $accountNumber)) {
-                        throw new InvalidArgumentException("Enter a valid US bank account number.");
-                    }
-
-                    if (!preg_match('/^\\d{9}$/', $routingNumber)) {
-                        throw new InvalidArgumentException("US bank accounts require a 9-digit ABA routing number.");
-                    }
-
-                    if (!in_array($accountType, ["checking", "savings"], true)) {
-                        throw new InvalidArgumentException("Select checking or savings for each US bank account.");
-                    }
-
-                    if ($currency !== "USD") {
-                        throw new InvalidArgumentException("US bank accounts must use USD.");
-                    }
+                if ($currency !== "NGN") {
+                    throw new InvalidArgumentException("Settlement accounts can only use Nigerian Naira (NGN).");
                 }
 
                 // if ($swiftCode !== "" && !preg_match('/^[A-Z0-9]{8}([A-Z0-9]{3})?$/', $swiftCode)) {
@@ -432,7 +410,7 @@
                     "bankName" => $bankName,
                     "accountName" => $accountName,
                     "accountNumber" => $accountNumber,
-                    "currency" => $currency,
+                    "currency" => "NGN",
                     "bankCode" => $bankCode,
                     "swiftCode" => $swiftCode,
                     "branchName" => trim((string) ($account["branchName"] ?? $account["branch_name"] ?? "")),

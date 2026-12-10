@@ -211,10 +211,13 @@ export default function OtpPage() {
 						email: resp.code.user.email,
 						full_name: resp.code.user.full_name,
 						account_type: resp.code.user.account_type,
+						is_organisation_admin: Boolean(resp.code.user.is_organisation_admin),
+						is_system_admin: Boolean(resp.code.user.is_system_admin),
+						access_group_id: resp.code.user.access_group_id ?? null,
+						access_group_name: resp.code.user.access_group_name ?? null,
+						account_label: resp.code.user.account_label,
 					},
-					role: resp.code.role,
 					route: resp.code.route,
-					privileges: resp.code.privileges,
 					permissions: resp.code.permissions,
 				});
 				const route = resp.code.user.account_status === "rejected" ? "/organisation-resubmit" : resp.code.route;

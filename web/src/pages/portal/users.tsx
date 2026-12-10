@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "@/components/router-link";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
 	AlertTriangle,
 	ArrowRight,
-	Check,
 	Loader2,
 	Search,
 	ShieldCheck,
@@ -29,8 +29,9 @@ interface OrgUser {
 	name: string;
 	email: string;
 	phone: string;
-	role: string;
-	role_key?: string;
+	accessLabel: string;
+	accessGroupName?: string | null;
+	isOrganisationAdmin: boolean;
 	status: UserStatus | string;
 	lastActive: string;
 	invitedAt: string;
@@ -40,24 +41,12 @@ interface OrgUser {
 	membership_status?: string;
 }
 
-interface OrgRole {
-	id: string;
-	role_key: string;
-	role_name: string;
-	scope: "system" | "organisation";
-	description?: string;
-	is_active?: number | boolean;
-}
-
 interface UsersMetrics {
 	total: number;
 	active: number;
 	invited: number;
 	mfa_enabled: number;
 }
-
-const isRoleActive = (r: OrgRole) =>
-	r.is_active === undefined ? true : Boolean(Number(r.is_active));
 
 const formatDate = (input?: string | null) => {
 	if (!input) return "—";
@@ -104,15 +93,16 @@ const displayStatus = (status: string) => {
 };
 
 export default function PortalUsersRoute() {
+	const location = useLocation();
+	const navigate = useNavigate();
+	const isInvitePage = location.pathname.endsWith("/invite");
 	const [users, setUsers] = useState<OrgUser[]>([]);
-	const [roles, setRoles] = useState<OrgRole[]>([]);
 	const [metrics, setMetrics] = useState<UsersMetrics | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState("");
 
 	const [query, setQuery] = useState("");
-	const [roleFilter, setRoleFilter] = useState<string>("all");
-	const [isInviteOpen, setIsInviteOpen] = useState(false);
+	const [accessFilter, setAccessFilter] = useState<string>("all");
 	const [removeTarget, setRemoveTarget] = useState<OrgUser | null>(null);
 	const [removing, setRemoving] = useState(false);
 
@@ -149,8 +139,9 @@ export default function PortalUsersRoute() {
 					"Unknown user",
 				email: u.email ?? "",
 				phone: u.phone ?? "",
-				role: u.role_name ?? u.role ?? u.role_in_org ?? "—",
-				role_key: u.role_key ?? u.role?.role_key,
+				accessLabel: u.access_label ?? (u.is_organisation_admin ? "Organisation administrator" : u.access_group_name ?? "No access group"),
+				accessGroupName: u.access_group_name ?? null,
+				isOrganisationAdmin: Boolean(u.is_organisation_admin),
 				status: displayStatus(
 					(u.account_status ?? u.status ?? "pending").toString()
 				),
@@ -183,42 +174,14 @@ export default function PortalUsersRoute() {
 		}
 	};
 
-	const fetchRoles = async () => {
-		try {
-			const res = await http.get("portal/roles/");
-			const resp: Resp = res.data;
-			if (resp.error) return;
-			const payload: any = resp.code ?? {};
-			const list: any[] = Array.isArray(payload)
-				? payload
-				: Array.isArray(payload.results)
-				? payload.results
-				: Array.isArray(payload.roles)
-				? payload.roles
-				: [];
-			setRoles(
-				list
-					.map((r) => ({
-						id: r.id,
-						role_key: r.role_key ?? r.key ?? "",
-						role_name: r.role_name ?? r.name ?? "—",
-						scope: (r.scope ?? "organisation") as "system" | "organisation",
-						description: r.description,
-						is_active: r.is_active,
-					}))
-					.filter((r) => r.scope === "organisation" && isRoleActive(r))
-			);
-		} catch {
-			// Silent — roles are used for filtering and the invite modal.
-		}
-	};
-
 	useEffect(() => {
 		void fetchUsers();
-		void fetchRoles();
 	}, []);
 
-	const availableRoles = roles;
+	const availableAccessGroups = useMemo(
+		() => [...new Set(users.map((user) => user.accessGroupName).filter((name): name is string => Boolean(name)))],
+		[users]
+	);
 
 	const filtered = useMemo(() => {
 		return users.filter((u) => {
@@ -227,11 +190,11 @@ export default function PortalUsersRoute() {
 				!q ||
 				u.name.toLowerCase().includes(q) ||
 				u.email.toLowerCase().includes(q) ||
-				u.role.toLowerCase().includes(q);
-			const matchRole = roleFilter === "all" || u.role === roleFilter;
-			return matchQuery && matchRole;
+				u.accessLabel.toLowerCase().includes(q);
+			const matchAccess = accessFilter === "all" || u.accessLabel === accessFilter;
+			return matchQuery && matchAccess;
 		});
-	}, [users, query, roleFilter]);
+	}, [users, query, accessFilter]);
 
 	const stats = useMemo(() => {
 		const active =
@@ -241,9 +204,7 @@ export default function PortalUsersRoute() {
 		const mfaEnabled =
 			metrics?.mfa_enabled ??
 			users.filter((u) => u.mfa && u.status === "Active").length;
-		const owners = users.filter(
-			(u) => u.role_key === "organisation_owner" && u.status === "Active"
-		).length;
+		const owners = users.filter((u) => u.isOrganisationAdmin && u.status === "Active").length;
 		return { active, invited, mfaEnabled, owners };
 	}, [users, metrics]);
 
@@ -254,13 +215,11 @@ export default function PortalUsersRoute() {
 		name: string;
 		email: string;
 		phone: string;
-		role_id: string;
 	}) => {
 		const res = await http.post("portal/user/invite/", {
 			full_name: payload.name,
 			email: payload.email.trim().toLowerCase(),
 			phone: payload.phone.trim(),
-			role_id: payload.role_id,
 		});
 		const resp: Resp = res.data;
 		if (resp.error) {
@@ -318,6 +277,11 @@ export default function PortalUsersRoute() {
 
 	return (
 		<AppShell title="Users & access" eyebrow="Account administration">
+			{isInvitePage ? <>
+				<div className="flex flex-wrap items-end justify-between gap-4"><div><p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft">Account · Access</p><h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">Invite a colleague</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-ink-soft">Send an invitation, then assign the user to one access group with the pages and actions they need.</p></div><Button variant="outline" onClick={() => navigate("/portal/users")} className="border-line bg-paper text-ink">Back to users</Button></div>
+				{error && <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-coral/30 bg-coral/5 p-4 text-sm text-coral"><span>{error}</span><Button variant="outline" size="sm" onClick={() => void fetchUsers()} disabled={loading}>Retry</Button></div>}
+				<InviteUserForm onClose={() => navigate("/portal/users")} onSubmit={handleInvite} existingUsers={users} />
+			</> : <>
 			<div className="flex flex-wrap items-end justify-between gap-4">
 				<div>
 					<p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft">
@@ -327,23 +291,14 @@ export default function PortalUsersRoute() {
 						Manage the users on your account
 					</h2>
 					<p className="mt-2 max-w-2xl text-sm leading-6 text-ink-soft">
-						Invite colleagues from your organisation, assign roles, and control who can act
-						on your behalf. Every change is logged to the account audit trail.
+						Invite colleagues from your organisation and manage access through groups. Every change
+						is logged to the account audit trail.
 					</p>
 				</div>
 				<div className="flex flex-wrap gap-2">
-					<Link to="/portal/delegation">
-						<Button variant="outline" className="border-line bg-paper text-ink">
-							<Users className="mr-1.5 size-4" /> Manage delegations
-						</Button>
-					</Link>
-					<Button
-						className="bg-orange text-white hover:bg-orange-deep"
-						onClick={() => setIsInviteOpen(true)}
-						disabled={availableRoles.length === 0}
-					>
+					<Link to="/portal/users/invite" className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-orange px-4 text-sm font-semibold text-white hover:bg-orange-deep">
 						<UserPlus className="mr-1.5 size-4" /> Invite user
-					</Button>
+					</Link>
 				</div>
 			</div>
 
@@ -351,7 +306,7 @@ export default function PortalUsersRoute() {
 				<Metric
 					label="Active users"
 					value={String(stats.active)}
-					detail={`${stats.owners} owner${stats.owners === 1 ? "" : "s"}`}
+					detail={`${stats.owners} administrator${stats.owners === 1 ? "" : "s"}`}
 					tone="info"
 					icon={UserCheck}
 				/>
@@ -385,36 +340,36 @@ export default function PortalUsersRoute() {
 						<Input
 							value={query}
 							onChange={(e) => setQuery(e.target.value)}
-							placeholder="Search by name, email, or role..."
+							placeholder="Search by name, email, or access group..."
 							className="h-10 border-line bg-sand pl-9 text-sm text-ink"
 						/>
 					</div>
 					<div className="flex flex-wrap items-center gap-2">
 						<button
 							type="button"
-							onClick={() => setRoleFilter("all")}
+							onClick={() => setAccessFilter("all")}
 							className={cn(
 								"rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-								roleFilter === "all"
+								accessFilter === "all"
 									? "bg-ink text-sand"
 									: "bg-sand text-ink-soft hover:bg-sand-2 hover:text-ink"
 							)}
 						>
 							All
 						</button>
-						{availableRoles.map((r) => (
+						{availableAccessGroups.map((groupName) => (
 							<button
-								key={r.id}
+								key={groupName}
 								type="button"
-								onClick={() => setRoleFilter(r.role_name)}
+								onClick={() => setAccessFilter(groupName)}
 								className={cn(
 									"rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-									roleFilter === r.role_name
+									accessFilter === groupName
 										? "bg-ink text-sand"
 										: "bg-sand text-ink-soft hover:bg-sand-2 hover:text-ink"
 								)}
 							>
-								{r.role_name}
+								{groupName}
 							</button>
 						))}
 					</div>
@@ -457,14 +412,14 @@ export default function PortalUsersRoute() {
 						<p className="mt-1 text-[12px] text-ink-soft">
 							{users.length === 0
 								? "Invite a colleague to get started."
-								: "Try a different name, email, or role."}
+							: "Try a different name, email, or access group."}
 						</p>
 					</div>
 				) : (
 					<ul className="divide-y divide-line">
 						{filtered.map((u) => {
 							const isRemoved = u.status === "Removed";
-							const isOwner = u.role_key === "organisation_owner";
+							const isOwner = u.isOrganisationAdmin;
 							return (
 								<li
 									key={u.membership_id ?? u.id}
@@ -499,7 +454,7 @@ export default function PortalUsersRoute() {
 											/>
 											{isOwner && (
 												<span className="rounded bg-orange/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-orange-deep">
-													Owner
+									Administrator
 												</span>
 											)}
 										</div>
@@ -516,9 +471,9 @@ export default function PortalUsersRoute() {
 
 									<div className="min-w-[140px]">
 										<p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
-											Role
+										Access group
 										</p>
-										<p className="mt-1 text-[13px] font-medium text-ink">{u.role}</p>
+									<p className="mt-1 text-[13px] font-medium text-ink">{u.accessLabel}</p>
 									</div>
 
 									<div className="min-w-[140px]">
@@ -576,7 +531,7 @@ export default function PortalUsersRoute() {
 										)}
 										{isOwner && (
 											<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-												Account owner
+							Organisation administrator
 											</span>
 										)}
 										{isRemoved && (
@@ -605,49 +560,30 @@ export default function PortalUsersRoute() {
 						<div className="flex items-center gap-2">
 							<ShieldCheck className="size-4 text-orange" />
 							<p className="font-mono text-[10px] uppercase tracking-[0.16em] text-orange-deep">
-								Roles at a glance
+								Access groups
 							</p>
 						</div>
 						<h3 className="mt-3 font-display text-xl font-bold text-ink">
-							What each role can do
+							Control page and action access
 						</h3>
 						<p className="mt-2 max-w-xl text-[13px] leading-6 text-ink-soft">
-							Roles determine what a user can do in your account. Use the least privilege
-							needed for each person's responsibilities.
+							Assign each colleague to one access group. The group determines which pages
+							and actions they can use in the organisation portal.
 						</p>
 					</div>
 
 					<div className="rounded-xl bg-sand p-4 ring-1 ring-line">
-						{availableRoles.length === 0 ? (
-							<p className="text-[12px] text-ink-soft">
-								Roles are loading or unavailable.
-							</p>
-						) : (
-							<ul className="space-y-3 text-[12px] leading-5">
-								{availableRoles.map((r) => (
-									<li key={r.id}>
-										<p className="font-semibold text-ink">{r.role_name}</p>
-										<p className="mt-0.5 text-ink-soft">
-											{r.description ?? "—"}
-										</p>
-									</li>
-								))}
-							</ul>
-						)}
+						<div className="space-y-3 text-[12px] leading-5">
+							{availableAccessGroups.length ? availableAccessGroups.map((groupName) => <p key={groupName} className="font-semibold text-ink">{groupName}</p>) : <p className="text-ink-soft">No groups have been assigned to users yet.</p>}
+							<Link to="/portal/access-control" className="inline-flex items-center gap-1 font-semibold text-orange-deep">Manage access groups <ArrowRight className="size-3.5" /></Link>
+						</div>
 					</div>
 				</div>
 			</div>
 
-			{isInviteOpen && (
-				<InviteUserModal
-					onClose={() => setIsInviteOpen(false)}
-					onSubmit={handleInvite}
-					existingUsers={users}
-					roles={availableRoles}
-				/>
-			)}
+			</>}
 
-			{removeTarget && (
+			{!isInvitePage && removeTarget && (
 				<RemoveUserDialog
 					user={removeTarget}
 					onClose={() => setRemoveTarget(null)}
@@ -659,40 +595,28 @@ export default function PortalUsersRoute() {
 	);
 }
 
-function InviteUserModal({
+function InviteUserForm({
 	onClose,
 	onSubmit,
 	existingUsers,
-	roles,
 }: {
 	onClose: () => void;
 	onSubmit: (payload: {
 		name: string;
 		email: string;
 		phone: string;
-		role_id: string;
 	}) => Promise<boolean>;
 	existingUsers: OrgUser[];
-	roles: OrgRole[];
 }) {
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
 	const [phone, setPhone] = useState("");
-	const [roleId, setRoleId] = useState<string>("");
 	const [submitting, setSubmitting] = useState(false);
-
-	useEffect(() => {
-		if (!roleId && roles.length > 0) {
-			const defaultRole =
-				roles.find((r) => r.role_key === "portal_user") ?? roles[0];
-			if (defaultRole) setRoleId(defaultRole.id);
-		}
-	}, [roles, roleId]);
 
 	const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
-		if (!name.trim() || !email.trim() || !phone.trim() || !roleId) {
-			toast.error("Name, email, phone, and role are required.");
+		if (!name.trim() || !email.trim() || !phone.trim()) {
+			toast.error("Name, email, and phone are required.");
 			return;
 		}
 		if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -713,7 +637,6 @@ function InviteUserModal({
 				name: name.trim(),
 				email: email.trim(),
 				phone: phone.trim(),
-				role_id: roleId,
 			});
 			if (ok) onClose();
 		} finally {
@@ -722,12 +645,8 @@ function InviteUserModal({
 	};
 
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 px-4 py-10 backdrop-blur-sm"
-			onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-		>
-			<div className="w-full max-w-xl overflow-hidden rounded-2xl bg-paper shadow-2xl ring-1 ring-line">
-				<form onSubmit={handleSubmit} className="flex max-h-[90vh] flex-col">
+		<section className="w-full max-w-3xl overflow-hidden rounded-2xl bg-paper shadow-sm ring-1 ring-line">
+				<form onSubmit={handleSubmit} className="flex flex-col">
 					<div className="flex items-start justify-between border-b border-line p-5 sm:p-6">
 						<div>
 							<p className="font-mono text-[10px] uppercase tracking-[0.16em] text-orange-deep">
@@ -779,48 +698,10 @@ function InviteUserModal({
 							required
 						/>
 
-						<div>
-							<p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-								Role
-							</p>
-							<div className="mt-3 grid gap-2">
-								{roles.map((r) => {
-									const active = roleId === r.id;
-									return (
-										<button
-											key={r.id}
-											type="button"
-											onClick={() => setRoleId(r.id)}
-											className={cn(
-												"flex items-start gap-3 rounded-xl border p-3 text-left transition-colors",
-												active
-													? "border-orange bg-orange/5 ring-1 ring-orange/30"
-													: "border-line bg-sand hover:bg-sand-2"
-											)}
-										>
-											<span
-												className={cn(
-													"mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border",
-													active
-														? "border-orange bg-orange text-white"
-														: "border-line bg-paper"
-												)}
-											>
-												{active && <Check className="size-3" />}
-											</span>
-											<span className="min-w-0">
-												<span className="text-sm font-semibold text-ink">
-													{r.role_name}
-												</span>
-												<span className="mt-0.5 block text-[11px] leading-5 text-ink-soft">
-													{r.description ?? "—"}
-												</span>
-											</span>
-										</button>
-									);
-								})}
-							</div>
-						</div>
+		<div className="rounded-xl border border-orange/20 bg-orange/5 p-4">
+			<p className="text-[13px] font-semibold text-ink">Access is managed with groups</p>
+			<p className="mt-1 text-[12px] leading-5 text-ink-soft">After sending the invitation, open Access Control to assign this user to one group. The new account stays restricted until it has a group.</p>
+		</div>
 
 						<div className="rounded-xl bg-sand p-4 ring-1 ring-line">
 							<div className="flex items-start gap-3">
@@ -851,7 +732,7 @@ function InviteUserModal({
 						</Button>
 						<Button
 							type="submit"
-							disabled={submitting || roles.length === 0}
+				disabled={submitting}
 							className="bg-orange text-white hover:bg-orange-deep disabled:opacity-60"
 						>
 							{submitting ? (
@@ -867,8 +748,7 @@ function InviteUserModal({
 						</Button>
 					</div>
 				</form>
-			</div>
-		</div>
+		</section>
 	);
 }
 
@@ -915,8 +795,8 @@ function RemoveUserDialog({
 							<dd className="font-mono text-ink">{user.email}</dd>
 						</div>
 						<div className="flex justify-between gap-3">
-							<dt className="text-ink-soft">Role</dt>
-							<dd className="text-ink">{user.role}</dd>
+							<dt className="text-ink-soft">Access group</dt>
+							<dd className="text-ink">{user.accessLabel}</dd>
 						</div>
 						<div className="flex justify-between gap-3">
 							<dt className="text-ink-soft">Status</dt>

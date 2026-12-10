@@ -28,7 +28,7 @@ interface InviteContext {
 	phone?: string;
 	account_type: "organisation" | "system";
 	organisation_name?: string;
-	role_name?: string;
+	account_label?: string;
 	expires_at?: string;
 	state: "valid" | "expired" | "used" | "invalid";
 }
@@ -98,7 +98,7 @@ export default function AcceptInvitePage() {
 					| "organisation"
 					| "system",
 				organisation_name: payload.organisation_name ?? payload.organisation?.name,
-				role_name: payload.role_name ?? payload.role?.role_name,
+				account_label: payload.account_label,
 				expires_at: payload.expires_at,
 				state: (payload.state ?? "valid") as InviteContext["state"],
 			};
@@ -415,7 +415,7 @@ export default function AcceptInvitePage() {
 					<p className="mt-2 text-sm leading-6 text-ink-soft">
 						You've been invited to join TRÏNŪ as{" "}
 						<span className="font-semibold text-ink">
-							{ctx?.role_name ?? "a user"}
+							{ctx?.account_label ?? "a user"}
 						</span>
 						{ctx?.organisation_name ? (
 							<>
@@ -581,8 +581,8 @@ export default function AcceptInvitePage() {
 				<div className="space-y-3">
 					<SummaryRow
 						icon={User}
-						label="Role"
-						value={ctx?.role_name ?? "—"}
+						label="Account access"
+						value={ctx?.account_label ?? "—"}
 					/>
 					<SummaryRow
 						icon={ShieldCheck}

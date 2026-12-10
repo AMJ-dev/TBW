@@ -3,21 +3,33 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Link } from "@/components/router-link";
 import { toast } from "sonner";
 import {
-    Activity, AlertTriangle, ArrowRight, BarChart3, Bell, Boxes,
+    Activity, AlertTriangle, ArrowLeft, ArrowRight, BarChart3, Bell, Boxes,
     ChevronLeft, ChevronRight, Check, ClipboardCheck, Clock3, Command,
     FileCheck2, FileText, FileSpreadsheet, Grid2X2,
-    HelpCircle, LayoutDashboard, LogOut, Menu, ClockAlert, ArrowLeftRight,
+    HelpCircle, LayoutDashboard, LogOut, Menu, ClockAlert, ArrowLeftRight, MessageSquare,
     PackageCheck, Package, QrCode, Search, Settings, ShieldCheck,
     Truck, User, UsersRound, Warehouse, X, Container,
-    CarFront, CreditCard, CircleDollarSign, UserRoundCheck, Users, BookOpen,
+    CarFront, CreditCard, ReceiptText, UserRoundCheck, Users, BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import UserContext from "@/lib/userContext";
-import { cargoRecords, notifications } from "@/data/mock";
+import { accessPageForPath } from "@/lib/accessCatalog";
 import { resolveSrc } from "@/lib/functions";
 import { client_url } from "@/lib/constants";
+import { http, type Resp } from "@/lib/httpClient";
+
+type ActivityRecord = {
+    id: string;
+    category: string;
+    action: string;
+    entity_type: string | null;
+    entity_reference: string | null;
+    description: string | null;
+    severity: string;
+    created_at: string;
+};
 
 export function TrinuMark({ compact = false }: { compact?: boolean }) {
     return (
@@ -52,7 +64,7 @@ export function StatusBadge({ label, tone = "neutral" }: { label: string; tone?:
 }
 
 export function statusTone(status: string) {
-    if (/held|overdue|referred|reject|critical/i.test(status)) return "critical";
+    if (/held|overdue|referred|reject|critical|error/i.test(status)) return "critical";
     if (/stored|paid|verified|complete|authorised|admitted|received|success/i.test(status)) return "success";
     if (/documentation|review|loading|expected|issued|warning/i.test(status)) return "warning";
     return "info";
@@ -166,7 +178,8 @@ const systemMenu = [
             { label: "Overview", to: "/admin", icon: LayoutDashboard, exact: true },
             { label: "Organisations", to: "/admin/organisations", icon: Boxes },
             { label: "Users", to: "/admin/users", icon: UsersRound },
-            { label: "Roles & Permissions", to: "/admin/roles", icon: ShieldCheck },
+            { label: "Public Enquiries", to: "/admin/enquiries", icon: MessageSquare },
+            { label: "Access Control", to: "/admin/access-control", icon: ShieldCheck },
             { label: "Configuration", to: "/admin/configuration", icon: Settings },
             { label: "Audit Log", to: "/admin/audit", icon: Activity },
         ],
@@ -185,7 +198,6 @@ const systemMenu = [
             { label: "Warehouse", to: "/operations/warehouse", icon: Warehouse },
             { label: "Documentation", to: "/operations/documentation", icon: BookOpen },
             { label: "Examination", to: "/operations/examinations", icon: ClipboardCheck },
-            { label: "Value-added Services", to: "/operations/value-added", icon: Settings },
             { label: "Holds & Exceptions", to: "/operations/holds", icon: AlertTriangle },
             { label: "Overstay", to: "/operations/overstay", icon: ClockAlert },
         ],
@@ -202,23 +214,23 @@ const systemMenu = [
     {
         title: "Finance",
         items: [
-            // { label: "Dashboard", to: "/finance/dashboard", icon: BarChart3 },
-            // { label: "Invoice Ledger", to: "/finance/invoices", icon: FileCheck2 },
-            // { label: "Payments & Receipts", to: "/finance/payments", icon: ReceiptText },
+            { label: "Dashboard", to: "/finance/dashboard", icon: BarChart3 },
+            { label: "Invoice Ledger", to: "/finance/invoices", icon: FileCheck2 },
+            { label: "Payments & Receipts", to: "/finance/payments", icon: ReceiptText },
             { label: "Credit Management", to: "/finance/credit", icon: CreditCard },
             { label: "Credit Tiers", to: "/finance/credit-tiers", icon: ShieldCheck },
-            // { label: "Collections", to: "/finance/collections", icon: Clock3 },
-            // { label: "Approvals", to: "/finance/approvals", icon: Check },
-            // { label: "Tax Rules", to: "/finance/tax", icon: Settings },
-            // { label: "Reconciliation", to: "/finance/reconciliation", icon: ClipboardCheck },
+            { label: "Collections", to: "/finance/collections", icon: Clock3 },
+            { label: "Approvals", to: "/finance/approvals", icon: Check },
+            { label: "Tax Rules", to: "/finance/tax", icon: Settings },
+            { label: "Reconciliation", to: "/finance/reconciliation", icon: ClipboardCheck },
         ],
     },
     {
         title: "Reports",
         items: [
-            // { label: "Operations Report", to: "/reports/operations", icon: Truck },
-            // { label: "Financial Report", to: "/reports/financial", icon: FileSpreadsheet },
-            // { label: "Compliance Report", to: "/reports/compliance", icon: ShieldCheck },
+            { label: "Operations Report", to: "/reports/operations", icon: Truck },
+            { label: "Financial Report", to: "/reports/financial", icon: FileSpreadsheet },
+            { label: "Compliance Report", to: "/reports/compliance", icon: ShieldCheck },
         ],
     },
 ];
@@ -233,7 +245,6 @@ const organisationMenu = [
     {
         title: "Cargo Management",
         items: [
-            // { label: "Quotes", to: "/portal/quotes", icon: CircleDollarSign },
             { label: "My Shipments", to: "/portal/shipments", icon: Package },
             { label: "Direct Intake Requests", to: "/portal/direct-intake", icon: Container },
             { label: "Documents", to: "/portal/documents", icon: FileText },
@@ -252,17 +263,17 @@ const organisationMenu = [
     {
         title: "Financial Management",
         items: [
-            // { label: "Invoices", to: "/portal/invoices", icon: FileSpreadsheet },
-            // { label: "Payments", to: "/portal/payments", icon: CreditCard },
-            // { label: "Statement of Account", to: "/portal/statement", icon: ReceiptText },
-            { label: "Credit Mangements", to: "/portal/credit", icon: ShieldCheck },
+            { label: "Invoices", to: "/portal/invoices", icon: FileSpreadsheet },
+            { label: "Payments", to: "/portal/payments", icon: CreditCard },
+            { label: "Statement of Account", to: "/portal/statement", icon: ReceiptText },
+            { label: "Credit Management", to: "/portal/credit", icon: ShieldCheck },
         ],
     },
     {
         title: "Organisation Management",
         items: [
-            // { label: "KYC & Signatories", to: "/portal/kyc", icon: ShieldCheck },
             { label: "Portal Users", to: "/portal/users", icon: UsersRound },
+            { label: "Access Control", to: "/portal/access-control", icon: ShieldCheck },
         ],
     },
 ];
@@ -333,6 +344,37 @@ function PendingPanel() {
     );
 }
 
+export function WorkspacePageHeader({
+    eyebrow,
+    title,
+    detail,
+    actions,
+    meta,
+}: {
+    eyebrow: string;
+    title: string;
+    detail: string;
+    actions?: ReactNode;
+    meta?: ReactNode;
+}) {
+    return (
+        <header className="relative isolate flex flex-col gap-5 overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-paper via-white to-sand p-5 shadow-[0_18px_50px_rgba(39,34,27,0.07)] sm:flex-row sm:items-end sm:justify-between sm:p-7">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full border border-orange/10 bg-orange/[0.035]" />
+            <div aria-hidden="true" className="pointer-events-none absolute -right-2 -top-10 size-44 rounded-full border border-orange/10" />
+            <div className="relative min-w-0">
+                <p className="inline-flex items-center gap-2 rounded-full border border-orange/15 bg-orange/[0.06] px-3 py-1 font-mono text-[9px] uppercase tracking-[0.18em] text-orange-deep">
+                    <span className="size-1.5 rounded-full bg-orange" />
+                    {eyebrow}
+                </p>
+                <h2 className="mt-3 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">{title}</h2>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-soft">{detail}</p>
+                {meta && <div className="mt-3 font-mono text-[10px] text-ink-soft">{meta}</div>}
+            </div>
+            {actions && <div className="relative flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        </header>
+    );
+}
+
 export function AppShell({
     children,
     title,
@@ -344,20 +386,18 @@ export function AppShell({
 }) {
     const { pathname } = useLocation();
     const navigate = useNavigate();
-    const { role, my_details } = useContext(UserContext);
+    const { my_details, hasPermission, hasAnyPermission } = useContext(UserContext);
 
     const [collapsed, setCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [notificationsOpen, setNotificationsOpen] = useState(false);
+    const [recentActivity, setRecentActivity] = useState<ActivityRecord[]>([]);
+    const [activityLoading, setActivityLoading] = useState(false);
+    const [activityError, setActivityError] = useState("");
     const [userMenuOpen, setUserMenuOpen] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
-
-    const matchingCargo = cargoRecords.filter((cargo) =>
-        [cargo.reference, cargo.container, cargo.billOfLading, cargo.cargo, cargo.consignee]
-            .some((value) => value.toLowerCase().includes(searchQuery.trim().toLowerCase()))
-    );
 
     const normalisePath = (path: string) => {
         const normalised = path.replace(/\/+/g, "/").replace(/\/$/, "");
@@ -412,10 +452,94 @@ export function AppShell({
         return () => window.removeEventListener("click", close);
     }, [userMenuOpen]);
 
-    const activeMenu =
+    const activeMenuBase =
         my_details?.account_type === "organisation"
             ? organisationMenu
             : systemMenu;
+	const administrator = Boolean(my_details?.is_system_admin || my_details?.is_organisation_admin);
+	const canSeeRoute = (to: string) => {
+		if (to.endsWith("/access-control")) {
+			const pageKey = to.startsWith("/portal") ? "portal.access_control" : "admin.access_control";
+			return administrator || hasPermission(`acl:${pageKey}:view`);
+		}
+		if (!my_details?.access_control_enabled || administrator) return true;
+		const key = accessPageForPath(to, my_details?.access_pages);
+		if (to === "/admin/configuration") {
+			const configKeys = (my_details?.access_pages ?? []).map((page) => page.key).filter((pageKey) => pageKey.startsWith("admin.configuration."));
+			return hasAnyPermission(configKeys.map((pageKey) => `acl:${pageKey}:view`));
+		}
+		return Boolean(key && hasPermission(`acl:${key}:view`));
+	};
+	const activeMenu = activeMenuBase.map((section) => ({
+		...section,
+		items: section.items.filter((item) => canSeeRoute(item.to)),
+	})).filter((section) => section.items.length > 0);
+
+    const availablePages = activeMenu.flatMap((section) =>
+        section.items.map((item) => ({ ...item, section: section.title }))
+    );
+    const query = searchQuery.trim().toLowerCase();
+    const matchingPages = availablePages.filter((item) =>
+        !query || `${item.label} ${item.section} ${item.to}`.toLowerCase().includes(query)
+    );
+    const homePath = my_details?.account_type === "organisation"
+        ? "/portal/dashboard"
+        : "/operations/dashboard";
+    const canViewRecentActivity = my_details?.account_type === "organisation" || my_details?.account_type === "system";
+	const currentPageKey = accessPageForPath(pathname, my_details?.access_pages);
+	const dashboardPage = pathname === "/admin" || ["/operations", "/operations/dashboard", "/gate", "/gate/dashboard", "/finance", "/finance/dashboard", "/portal", "/portal/dashboard"].includes(pathname) || Boolean(currentPageKey?.endsWith(".dashboard"));
+	const canGoBack = !dashboardPage && typeof window !== "undefined" && Number(window.history.state?.idx ?? 0) > 0;
+
+    useEffect(() => {
+        const handleShortcut = (event: KeyboardEvent) => {
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+                event.preventDefault();
+                setSearchOpen(true);
+            } else if (event.key === "Escape") {
+                setSearchOpen(false);
+                setNotificationsOpen(false);
+            }
+        };
+
+        window.addEventListener("keydown", handleShortcut);
+        return () => window.removeEventListener("keydown", handleShortcut);
+    }, []);
+
+    useEffect(() => {
+        if (!notificationsOpen) return;
+
+        let mounted = true;
+        setActivityLoading(true);
+        setActivityError("");
+
+        const loadRecentActivity = async () => {
+            try {
+                const response = await http.get("/activity/recent/");
+                const result = response.data as Resp;
+                const rows = result.code as ActivityRecord[] | null;
+                if (result.error || !Array.isArray(rows)) {
+                    throw new Error(typeof result.message === "string" ? result.message : "Could not load recent activity.");
+                }
+                if (mounted) setRecentActivity(rows);
+            } catch (error) {
+                const responseData = (error as { response?: { data?: Resp } })?.response?.data;
+                const message = typeof responseData?.message === "string"
+                    ? responseData.message
+                    : error instanceof Error
+                        ? error.message
+                        : "Could not load recent activity.";
+                if (mounted) {
+                    setActivityError(message);
+                    setRecentActivity([]);
+                }
+            } finally {
+                if (mounted) setActivityLoading(false);
+            }
+        };
+
+        void loadRecentActivity();
+        return () => { mounted = false; };
+    }, [notificationsOpen]);
 
     return (
         <div className="min-h-screen bg-sand font-sans text-ink">
@@ -437,7 +561,7 @@ export function AppShell({
                         "flex items-center justify-between px-5 pb-5 pt-6",
                         collapsed ? "lg:justify-center lg:px-3" : ""
                     )}>
-                        <Link to={"/operations"} onClick={() => setMobileOpen(false)}>
+                        <Link to={homePath} onClick={() => setMobileOpen(false)} aria-label="Go to dashboard">
                             <TrinuMark compact={collapsed} />
                         </Link>
 
@@ -560,7 +684,7 @@ export function AppShell({
                                 </p>
 
                                 <p className="truncate font-mono text-[9px] uppercase tracking-[0.14em] text-ink-soft">
-                                    {role?.name ?? "—"}
+                                    {my_details?.account_label ?? (my_details?.is_system_admin ? "Trinu Administrator" : my_details?.is_organisation_admin ? "Organisation Administrator" : my_details?.access_group_name ?? (my_details?.account_type === "system" ? "Terminal Staff" : "Organisation User"))}
                                 </p>
                             </div>
 
@@ -666,6 +790,7 @@ export function AppShell({
                         </Button>
 
                         <div className="flex min-w-0 items-baseline gap-2">
+							{canGoBack && <Button variant="ghost" size="icon" className="min-h-9 min-w-9 text-ink-soft" onClick={() => navigate(-1)} aria-label="Go back to previous page"><ArrowLeft className="size-4" /></Button>}
                             <h1 className="truncate font-display text-lg font-bold tracking-tight text-ink">
                                 {title}
                             </h1>
@@ -681,27 +806,31 @@ export function AppShell({
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className="hidden border-line bg-paper text-ink-soft sm:inline-flex"
+                                className="border-line bg-paper text-ink-soft"
                                 onClick={() => setSearchOpen(true)}
+                                aria-haspopup="dialog"
+                                aria-expanded={searchOpen}
                             >
-                                <Search />
-                                <span className="hidden md:inline">Search</span>
-                                <span className="rounded bg-sand-2 px-1.5 py-0.5 font-mono text-[9px]">
-                                    ⌘K
+                                <Search className="size-4" />
+                                <span className="hidden md:inline">Search pages</span>
+                                <span className="hidden rounded bg-sand-2 px-1.5 py-0.5 font-mono text-[9px] lg:inline">
+                                    Ctrl/⌘ K
                                 </span>
                             </Button>
 
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="relative min-h-10 min-w-10 text-ink-soft"
-                                aria-label="Notifications"
-                                onClick={() => setNotificationsOpen((value) => !value)}
-                                aria-expanded={notificationsOpen}
-                            >
-                                <Bell />
-                                <span className="absolute right-2 top-2 size-1.5 rounded-full bg-coral" />
-                            </Button>
+                            {canViewRecentActivity && (
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="relative min-h-10 min-w-10 text-ink-soft"
+                                    aria-label="Recent account activity"
+                                    aria-controls="recent-account-activity"
+                                    onClick={() => setNotificationsOpen((value) => !value)}
+                                    aria-expanded={notificationsOpen}
+                                >
+                                    <Bell />
+                                </Button>
+                            )}
 
                             <Button
                                 variant="ghost"
@@ -743,15 +872,15 @@ export function AppShell({
                     </header>
 
                     {notificationsOpen && (
-                        <div className="fixed right-4 top-[68px] z-50 w-[min(420px,calc(100vw-2rem))] overflow-hidden rounded-xl bg-paper shadow-2xl ring-1 ring-line sm:right-6">
+                        <div id="recent-account-activity" className="fixed right-4 top-[68px] z-50 w-[min(420px,calc(100vw-2rem))] overflow-hidden rounded-xl bg-paper shadow-2xl ring-1 ring-line sm:right-6">
                             <div className="flex items-center justify-between border-b border-line px-4 py-3">
                                 <div>
                                     <p className="font-display text-sm font-bold text-ink">
-                                        Notifications
+                                        Recent activity
                                     </p>
 
                                     <p className="mt-0.5 text-[11px] text-ink-soft">
-                                        Local activity
+                                        From the activity log
                                     </p>
                                 </div>
 
@@ -760,43 +889,38 @@ export function AppShell({
                                     size="icon"
                                     className="min-h-9 min-w-9"
                                     onClick={() => setNotificationsOpen(false)}
-                                    aria-label="Close notifications"
+                                    aria-label="Close recent activity"
                                 >
                                     <X className="size-4" />
                                 </Button>
                             </div>
 
                             <div className="max-h-[60vh] overflow-y-auto px-4">
-                                {notifications.map((item) => {
-                                    const destination =
-                                        item.category === "Documents" ? "/portal/documents" :
-                                        item.category === "Examination" ? "/operations/examination" :
-                                        item.category === "Holds" ? "/operations/holds" :
-                                        "/gate/passes";
-
-                                    return (
-                                        <Link
-                                            key={item.title}
-                                            to={destination}
-                                            onClick={() => setNotificationsOpen(false)}
-                                            className="block border-b border-line py-3 last:border-0 hover:bg-sand/60"
-                                        >
-                                            <div className="flex items-start justify-between gap-3">
-                                                <p className="text-sm font-semibold text-ink">
-                                                    {item.title}
-                                                </p>
-
-                                                <span className="font-mono text-[9px] uppercase text-ink-soft">
-                                                    {item.time}
-                                                </span>
-                                            </div>
-
-                                            <p className="mt-1 text-[12px] leading-5 text-ink-soft">
-                                                {item.detail}
+                                {activityLoading ? (
+                                    <p className="py-8 text-center text-sm text-ink-soft">Loading recent activity…</p>
+                                ) : activityError ? (
+                                    <p role="alert" className="py-8 text-center text-sm text-coral">{activityError}</p>
+                                ) : recentActivity.length === 0 ? (
+                                    <p className="py-8 text-center text-sm text-ink-soft">No recent activity has been recorded for this account.</p>
+                                ) : recentActivity.map((item) => (
+                                    <article
+                                        key={item.id}
+                                        className="border-b border-line py-3 last:border-0"
+                                    >
+                                        <div className="flex items-start justify-between gap-3">
+                                            <p className="text-sm font-semibold text-ink">
+                                                {item.description || `${item.category} · ${item.action.replaceAll("_", " ")}`}
                                             </p>
-                                        </Link>
-                                    );
-                                })}
+                                            <StatusBadge label={item.severity} tone={statusTone(item.severity)} />
+                                        </div>
+                                        <p className="mt-1 text-[12px] leading-5 text-ink-soft">
+                                            {[item.entity_type, item.entity_reference].filter(Boolean).join(" · ") || item.action.replaceAll("_", " ")}
+                                        </p>
+                                        <time className="mt-1 block font-mono text-[9px] text-ink-soft">
+                                            {new Date(item.created_at.replace(" ", "T")).toLocaleString()}
+                                        </time>
+                                    </article>
+                                ))}
                             </div>
                         </div>
                     )}
@@ -814,7 +938,7 @@ export function AppShell({
                         if (event.currentTarget === event.target) setSearchOpen(false);
                     }}
                 >
-                    <div className="w-full max-w-xl overflow-hidden rounded-xl bg-paper shadow-2xl ring-1 ring-line">
+                    <div id="global-page-search" role="dialog" aria-modal="true" aria-label="Search pages" className="w-full max-w-xl overflow-hidden rounded-xl bg-paper shadow-2xl ring-1 ring-line">
                         <div className="flex items-center gap-3 border-b border-line px-4 py-4">
                             <Command className="size-5 text-orange" />
 
@@ -822,7 +946,8 @@ export function AppShell({
                                 autoFocus
                                 value={searchQuery}
                                 onChange={(event) => setSearchQuery(event.target.value)}
-                                placeholder="Search cargo, containers, organisations, invoices..."
+                                placeholder="Search pages and sections..."
+                                aria-label="Search available pages"
                                 className="border-0 bg-transparent p-0 text-ink shadow-none focus-visible:ring-0"
                             />
 
@@ -839,33 +964,37 @@ export function AppShell({
 
                         <div className="p-3">
                             <p className="px-2 pb-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-soft">
-                                Suggested records
+                                {query ? "Matching pages" : "Available pages"}
                             </p>
 
-                            {matchingCargo.slice(0, 5).map((cargo) => (
+                            {matchingPages.slice(0, 10).map((page) => {
+                                const Icon = page.icon;
+                                return (
                                 <Link
-                                    key={cargo.id}
-                                    to={`/portal/cargo/${cargo.id}`}
-                                    onClick={() => setSearchOpen(false)}
+                                    key={page.to}
+                                    to={page.to}
+                                    onClick={() => {
+                                        setSearchOpen(false);
+                                        setSearchQuery("");
+                                    }}
                                     className="flex items-center justify-between rounded-md px-3 py-3 hover:bg-sand-2"
                                 >
-                                    <div>
-                                        <p className="font-mono text-[12px] font-medium text-ink">
-                                            {cargo.reference}
-                                        </p>
-
-                                        <p className="text-[12px] text-ink-soft">
-                                            {cargo.container} · {cargo.cargo}
-                                        </p>
+                                    <div className="flex items-center gap-3">
+                                        <span className="grid size-9 place-items-center rounded-md bg-sand text-orange-deep"><Icon className="size-4" /></span>
+                                        <span>
+                                            <p className="text-sm font-semibold text-ink">{page.label}</p>
+                                            <p className="text-[11px] text-ink-soft">{page.section}</p>
+                                        </span>
                                     </div>
 
                                     <ArrowRight className="size-4 text-ink-soft" />
                                 </Link>
-                            ))}
+                                );
+                            })}
 
-                            {matchingCargo.length === 0 && (
+                            {matchingPages.length === 0 && (
                                 <p className="px-3 py-6 text-center text-sm text-ink-soft">
-                                    No local records match that search.
+                                    No pages match that search.
                                 </p>
                             )}
                         </div>

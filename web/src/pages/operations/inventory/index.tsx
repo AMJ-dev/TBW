@@ -180,6 +180,21 @@ export default function OperationsInventoryPage() {
 		return { total, inStock, holds, reserved };
 	}, [inventory]);
 
+	const exportInventory = () => {
+		if (!filtered.length) return;
+		const columns = ["SKU", "Description", "Consignee", "Kind", "Quantity", "Unit", "Weight", "Volume", "Location", "Consignment", "Container", "Received", "Status", "Notes"];
+		const rows = filtered.map((item) => [item.sku, item.description, item.consignee, item.kind, item.quantity, item.unit, item.weight, item.volume, item.location, item.consignment, item.container, item.receivedAt, getInventoryStatus(item.status), item.notes]);
+		const csv = [columns, ...rows].map((row) => row.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+		const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+		const anchor = document.createElement("a");
+		anchor.href = url;
+		anchor.download = `trinu-inventory-${new Date().toLocaleDateString("en-CA")}.csv`;
+		document.body.appendChild(anchor);
+		anchor.click();
+		anchor.remove();
+		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+	};
+
 	return (
 		<AppShell title="Inventory" eyebrow="Operations · Bonded warehouse">
 			<div className="flex flex-wrap items-end justify-between gap-4">
@@ -200,7 +215,8 @@ export default function OperationsInventoryPage() {
 					<Button
 						variant="outline"
 						className="border-line bg-paper text-ink"
-						onClick={() => toast.success("Inventory list exported locally.")}
+						onClick={exportInventory}
+						disabled={loading || !filtered.length}
 					>
 						<Download className="mr-1.5 size-4" />
 						Export inventory

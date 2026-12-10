@@ -19,6 +19,18 @@ interface FinancialConfig {
 	fobLevyRate: number;
 	portDevelopmentSurchargeRate: number;
 	etlsLevyRate: number;
+	chargeRules: TerminalChargeRule[];
+}
+
+interface TerminalChargeRule {
+	charge_key: string;
+	charge_name: string;
+	category: string;
+	unit_basis: "PER_CONTAINER" | "PER_BILL_OF_LADING";
+	container_size: string;
+	amount: number;
+	currency: string;
+	is_active: boolean;
 }
 
 const emptyConfig: FinancialConfig = {
@@ -27,6 +39,7 @@ const emptyConfig: FinancialConfig = {
 	fobLevyRate: 0,
 	portDevelopmentSurchargeRate: 0,
 	etlsLevyRate: 0,
+	chargeRules: [],
 };
 
 export default function AdminFinancialConfigurationPage() {
@@ -65,6 +78,12 @@ export default function AdminFinancialConfigurationPage() {
 				etlsLevyRate: Number(
 					payload.etls_levy_rate ?? payload.etlsLevyRate ?? 0
 				),
+				chargeRules: Array.isArray(payload.charge_rules)
+					? payload.charge_rules.map((rule: TerminalChargeRule) => ({
+							...rule,
+							amount: Number(rule.amount),
+						}))
+					: [],
 			};
 
 			setConfig(loaded);
@@ -97,6 +116,21 @@ export default function AdminFinancialConfigurationPage() {
 		});
 	};
 
+	const updateCharge = (chargeKey: string, containerSize: string, amount: number) => {
+		setConfig((previous) => {
+			const next = {
+				...previous,
+				chargeRules: previous.chargeRules.map((rule) =>
+					rule.charge_key === chargeKey && rule.container_size === containerSize
+						? { ...rule, amount }
+						: rule
+				),
+			};
+			setDirty(JSON.stringify(next) !== JSON.stringify(savedConfig));
+			return next;
+		});
+	};
+
 	const validate = () => {
 		const rates = [
 			["VAT", config.vatRate],
@@ -110,6 +144,11 @@ export default function AdminFinancialConfigurationPage() {
 				toast.error(`${label} rate must be between 0 and 100.`);
 				return false;
 			}
+		}
+
+		if (config.chargeRules.length && config.chargeRules.some((rule) => !Number.isFinite(rule.amount) || rule.amount <= 0)) {
+			toast.error("Every terminal invoice charge needs a positive rate.");
+			return false;
 		}
 
 		if (!changeReason.trim()) {
@@ -138,6 +177,9 @@ export default function AdminFinancialConfigurationPage() {
 				port_development_surcharge_rate:
 					config.portDevelopmentSurchargeRate,
 				etls_levy_rate: config.etlsLevyRate,
+				...(config.chargeRules.length ? {
+					charge_rules: JSON.stringify(config.chargeRules.map(({ charge_key, container_size, amount }) => ({ charge_key, container_size, amount }))),
+				} : {}),
 				change_reason: changeReason.trim(),
 			};
 
@@ -233,8 +275,8 @@ export default function AdminFinancialConfigurationPage() {
 					</h2>
 
 					<p className="mt-2 max-w-2xl text-sm leading-6 text-ink-soft">
-						Configure the rates used for estimated import charges. Every
-						change is logged with the reason for the update.
+						Configure tax estimates and the terminal charges used when an
+						operator issues a shipment invoice. Every change is logged.
 					</p>
 				</div>
 
@@ -302,6 +344,53 @@ export default function AdminFinancialConfigurationPage() {
 				</div>
 			</section>
 
+			<section className="mt-5 rounded-2xl bg-paper ring-1 ring-line">
+				<SectionHeader
+					title="Terminal invoice charges"
+					description="Edit the tariff used for new invoices. Container charges use the selected container size; documentation charges are billed once against the shipment bill of lading. Existing invoices keep their issued rates."
+				/>
+				<div className="overflow-x-auto">
+					<table className="w-full min-w-[760px] text-left text-sm">
+						<thead>
+							<tr className="border-b border-line bg-sand/40 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
+								<th className="px-5 py-3 font-medium">Service</th>
+								<th className="px-5 py-3 font-medium">Category</th>
+								<th className="px-5 py-3 font-medium">Billed by</th>
+								<th className="px-5 py-3 font-medium">Container size</th>
+								<th className="px-5 py-3 font-medium">Rate</th>
+							</tr>
+						</thead>
+						<tbody className="divide-y divide-line">
+							{config.chargeRules.map((rule) => (
+								<tr key={`${rule.charge_key}-${rule.container_size}`}>
+									<td className="px-5 py-3 font-medium text-ink">{rule.charge_name}</td>
+									<td className="px-5 py-3 text-xs text-ink-soft">{rule.category}</td>
+									<td className="px-5 py-3 text-xs text-ink-soft">{rule.unit_basis === "PER_BILL_OF_LADING" ? "Per bill of lading" : "Per container"}</td>
+									<td className="px-5 py-3 text-xs text-ink-soft">{rule.container_size === "ALL" ? "All sizes" : rule.container_size.toLowerCase()}</td>
+									<td className="px-5 py-3">
+										<div className="flex max-w-48 items-center gap-2">
+											<span className="font-mono text-xs text-ink-soft">{rule.currency}</span>
+											<Input
+												aria-label={`${rule.charge_name} ${rule.container_size} rate`}
+												required
+												min="0.01"
+												step="0.01"
+												type="number"
+												value={rule.amount}
+												disabled={!rule.is_active}
+												onChange={(event) => updateCharge(rule.charge_key, rule.container_size, Number(event.target.value))}
+												className="border-line bg-sand text-ink"
+											/>
+										</div>
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+					{!config.chargeRules.length && <p className="p-5 text-sm text-ink-soft">Terminal charge rates are not available. Apply the shipment terminal billing migration to load the tariff.</p>}
+				</div>
+			</section>
+
 			<section className="mt-5 rounded-2xl bg-paper p-5 ring-1 ring-line">
 				<label className="block">
 					<span className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
@@ -333,7 +422,7 @@ export default function AdminFinancialConfigurationPage() {
 
 						<p className="mt-1 text-xs text-sand/75">
 							{dirty
-								? "Save to apply the updated import charge rates."
+								? "Save to apply the updated financial and terminal charge settings."
 								: "No pending changes."}
 						</p>
 					</div>

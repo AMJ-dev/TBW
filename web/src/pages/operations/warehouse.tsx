@@ -1210,6 +1210,7 @@ function WarehousePlacement({
 							</Button>
 							<Button
 								type="submit"
+								data-access-action="new_placement"
 								disabled={
 									saving ||
 									!containersToMove.length ||

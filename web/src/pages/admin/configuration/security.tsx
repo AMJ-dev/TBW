@@ -800,7 +800,7 @@ export default function AdminSecurityConfigurationPage() {
 							<SettingRow
 								icon={UserCheck}
 								label="Alert on privilege changes"
-								description="Surface changes to roles, permissions and privileged accounts."
+								description="Surface changes to access groups, page access and administrator accounts."
 								checked={config.alertOnPrivilegeChanges}
 								onChange={(value) =>
 									update("alertOnPrivilegeChanges", value)

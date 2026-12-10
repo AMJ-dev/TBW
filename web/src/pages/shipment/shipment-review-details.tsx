@@ -1133,7 +1133,7 @@ export default function OperationsShipmentReviewPage() {
                 Shipment not found
               </h2>
               <p className="mt-1 text-sm text-ink-soft">
-                The shipment does not exist or is not visible to your role.
+                The shipment does not exist or is not available to your access group.
               </p>
             </div>
           </div>

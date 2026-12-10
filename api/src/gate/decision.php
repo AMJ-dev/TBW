@@ -259,6 +259,23 @@
                 $holds[] = "A Gate-Out Clearance pass is required";
             }
 
+            $activeHoldQuery = $conn->prepare("
+                SELECT DISTINCT h.id, h.hold_type, h.reason, c.container_no
+                FROM gate_appointment_containers ac
+                INNER JOIN portal_shipment_containers c
+                    ON UPPER(TRIM(c.container_no)) = UPPER(TRIM(ac.container_no))
+                INNER JOIN portal_shipment_holds h
+                    ON h.shipment_id = c.shipment_id
+                    AND h.released_at IS NULL
+                    AND ((h.container_scoped = 0 AND h.container_id IS NULL) OR h.container_id = c.id)
+                WHERE ac.appointment_id = :appointment_id
+                FOR UPDATE
+            ");
+            $activeHoldQuery->execute([":appointment_id" => $record["appointment_id"]]);
+            foreach ($activeHoldQuery->fetchAll(PDO::FETCH_ASSOC) as $activeHold) {
+                $holds[] = "Active " . $activeHold["hold_type"] . " hold blocks gate-out for " . $activeHold["container_no"] . ": " . $activeHold["reason"];
+            }
+
             $holds[] = "Financial clearance must be verified by the server";
             $holds[] = "Release authorisation must be verified by the server";
 

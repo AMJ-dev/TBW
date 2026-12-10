@@ -101,6 +101,8 @@ export default function QuotePage() {
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("TRÏNŪ Bonded Warehouse");
   const [expectedArrival, setExpectedArrival] = useState("");
+  const [storageDurationDays, setStorageDurationDays] = useState("");
+  const [website, setWebsite] = useState("");
   const [cargoCategory, setCargoCategory] = useState("Containerised");
   const [valuationBasis, setValuationBasis] = useState("CIF");
   const [freightCost, setFreightCost] = useState("");
@@ -285,6 +287,11 @@ export default function QuotePage() {
       }
     }
 
+    if (step === 3 && selectedServices.length === 0) {
+      toast.error("Select at least one terminal service.");
+      return false;
+    }
+
     return true;
   };
 
@@ -292,6 +299,7 @@ export default function QuotePage() {
     if (!validateStep() || saving) return;
 
     const formData = new FormData();
+    formData.append("website", website);
     formData.append("company_name", company);
     formData.append("contact_person", contact);
     formData.append("email", email);
@@ -302,6 +310,7 @@ export default function QuotePage() {
     formData.append("origin", origin);
     formData.append("destination", destination);
     formData.append("expected_arrival", expectedArrival);
+    formData.append("storage_duration_days", storageDurationDays);
     formData.append("cargo_category", cargoCategory);
     formData.append("valuation_basis", valuationBasis);
     formData.append("freight_cost", freightCost || "0");
@@ -505,6 +514,16 @@ export default function QuotePage() {
                 </div>
 
                 <div className="p-5 sm:p-7">
+                  <div aria-hidden="true" className="pointer-events-none absolute -left-[10000px] h-px w-px overflow-hidden">
+                    <label htmlFor="quote-website">Website</label>
+                    <input
+                      id="quote-website"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={website}
+                      onChange={(event) => setWebsite(event.target.value)}
+                    />
+                  </div>
                   <div className="space-y-5">
                     {step === 0 && (
                       <div className="space-y-4">
@@ -525,6 +544,7 @@ export default function QuotePage() {
                         <Field label="Port / country of origin" placeholder="Shanghai, China" value={origin} onChange={setOrigin} />
                         <Field label="Destination" placeholder="Destination" value={destination} onChange={setDestination} />
                         <Field label="Expected arrival" type="date" value={expectedArrival} onChange={setExpectedArrival} />
+                        <Field label="Estimated storage duration (days)" type="number" placeholder="e.g. 30" value={storageDurationDays} onChange={setStorageDurationDays} />
                         <label className="block sm:col-span-2">
                           <span className="font-mono text-xs uppercase tracking-[0.14em] text-ink-soft">Cargo category</span>
                           <select value={cargoCategory} onChange={(event) => setCargoCategory(event.target.value)} className="mt-2 h-11 w-full rounded-md border border-line bg-sand px-3 text-sm text-ink outline-none focus:ring-2 focus:ring-orange/30">

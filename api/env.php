@@ -9,7 +9,7 @@
     if (session_status() === PHP_SESSION_NONE) session_start();
     
     $db_host = "localhost";
-    $db_name = "trinu";
+    $db_name = "tbw";
     $db_user = "root";
     $db_pass = "";
 
@@ -31,3 +31,4 @@
 
     $rate_limit_secret="adbe29903c9765ad07eb505666e0e012d0f507cb7d1a8909f10c55bc76558f4f";
     $rate_limit_failed_closed=0;
+    

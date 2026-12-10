@@ -10,24 +10,33 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { http, type Resp } from "@/lib/httpClient";
 
 export default function ForgotPasswordPage() {
 	const [email, setEmail] = useState("");
 	const [submitted, setSubmitted] = useState(false);
 	const [submitting, setSubmitting] = useState(false);
 
-	const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+	const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
 			toast.error("Enter the email address registered with your account.");
 			return;
 		}
 		setSubmitting(true);
-		setTimeout(() => {
-			setSubmitting(false);
+		try {
+			const form = new FormData();
+			form.set("email", email.trim());
+			const response = await http.post("/auth/password/request/", form);
+			const payload = response.data as Resp;
+			if (payload.error) throw new Error(typeof payload.data === "string" ? payload.data : "Could not request a password reset.");
 			setSubmitted(true);
-			toast.success("Reset link sent locally — no email actually sent.");
-		}, 700);
+			toast.success("Password reset request submitted.");
+		} catch (reason) {
+			toast.error(reason instanceof Error ? reason.message : "Could not request a password reset.");
+		} finally {
+			setSubmitting(false);
+		}
 	};
 
 	return (
@@ -111,7 +120,7 @@ export default function ForgotPasswordPage() {
 								</h2>
 								<p className="mt-1 text-[12px] text-ink-soft">
 									{submitted
-										? "If an account exists for that email, we've sent a reset link."
+									? "If that email belongs to an active account, a reset link will arrive shortly."
 										: "Enter the email address associated with your account."}
 								</p>
 							</div>
@@ -123,14 +132,11 @@ export default function ForgotPasswordPage() {
 											<Check className="size-5" />
 										</div>
 										<div>
-											<p className="text-sm font-semibold text-ink">
-												Reset link sent
-											</p>
+													<p className="text-sm font-semibold text-ink">
+														Check your email
+													</p>
 											<p className="mt-1 text-[12px] leading-5 text-ink-soft">
-												We sent a reset link to{" "}
-												<span className="font-mono text-ink">{email}</span>.
-												Follow the instructions in that email to set a new
-												password.
+														If the address belongs to an active account, a reset link will arrive shortly. Follow that email to set a new password.
 											</p>
 										</div>
 									</div>

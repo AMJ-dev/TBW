@@ -1,587 +1,112 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import {
-	AlertTriangle,
-	ArrowRight,
-	Check,
-	ChevronDown,
-	Clock3,
-	CreditCard,
-	Download,
-	FileCheck2,
-	Filter,
-	Plus,
-	Receipt,
-	Search,
-	Wallet,
-	X,
-} from "lucide-react";
-import { AppShell, StatusBadge, statusTone, Metric } from "@/components/auth-shell";
+import { ArrowRight, Check, Clock3, CreditCard, Download, Plus, Search, Wallet } from "lucide-react";
+import { AppShell, Metric, StatusBadge, WorkspacePageHeader, statusTone } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
+import { Link } from "@/components/router-link";
 import { Input } from "@/components/ui/input";
-import { invoices } from "@/data/mock";
+import { http, type Resp } from "@/lib/httpClient";
 
-interface PaymentRecord {
-	id: string;
-	reference: string;
-	receiptNumber: string;
-	customer: string;
-	amount: string;
-	method: string;
-	date: string;
-	status: "Reconciled" | "Unallocated" | "Pending" | "Failed";
-	invoiceRef: string;
-	bankRef: string;
-}
-
-const initialPayments: PaymentRecord[] = [
-	{
-		id: "pay-1",
-		reference: "TRN-PAY-2026-0911",
-		receiptNumber: "TRN-RCP-00841",
-		customer: "Atlantic Trade Nigeria Ltd",
-		amount: "₦1,850,000",
-		method: "Bank Transfer",
-		date: "09 Sep 2026 · 11:24",
-		status: "Reconciled",
-		invoiceRef: "TRN-INV-2026-0142",
-		bankRef: "NIP-9928172635",
-	},
-	{
-		id: "pay-2",
-		reference: "TRN-PAY-2026-0912",
-		receiptNumber: "TRN-RCP-00842",
-		customer: "Kano Freight Forwarders",
-		amount: "₦2,640,000",
-		method: "Bank Transfer",
-		date: "08 Sep 2026 · 15:40",
-		status: "Reconciled",
-		invoiceRef: "TRN-INV-2026-0143",
-		bankRef: "WIR-8827163541",
-	},
-	{
-		id: "pay-3",
-		reference: "TRN-PAY-2026-0913",
-		receiptNumber: "TRN-RCP-00843",
-		customer: "Sahara Energy Logistics",
-		amount: "₦640,000",
-		method: "Bank Transfer",
-		date: "08 Sep 2026 · 09:15",
-		status: "Unallocated",
-		invoiceRef: "Pending match",
-		bankRef: "CBT-7736251423",
-	},
-	{
-		id: "pay-4",
-		reference: "TRN-PAY-2026-0914",
-		receiptNumber: "TRN-RCP-00844",
-		customer: "Meridian Customs Services",
-		amount: "₦980,000",
-		method: "Bank Transfer",
-		date: "07 Sep 2026 · 16:02",
-		status: "Reconciled",
-		invoiceRef: "TRN-INV-2026-0144",
-		bankRef: "NIP-6625143789",
-	},
-	{
-		id: "pay-5",
-		reference: "TRN-PAY-2026-0915",
-		receiptNumber: "TRN-RCP-00845",
-		customer: "Zenith Global Cargo Ltd",
-		amount: "₦1,250,000",
-		method: "Card Payment",
-		date: "07 Sep 2026 · 13:18",
-		status: "Pending",
-		invoiceRef: "TRN-INV-2026-0145",
-		bankRef: "CRD-5514238971",
-	},
-	{
-		id: "pay-6",
-		reference: "TRN-PAY-2026-0916",
-		receiptNumber: "TRN-RCP-00846",
-		customer: "Apex Multimodal Systems",
-		amount: "₦760,000",
-		method: "Card Payment",
-		date: "06 Sep 2026 · 10:45",
-		status: "Failed",
-		invoiceRef: "TRN-INV-2026-0146",
-		bankRef: "CRD-4403928172",
-	},
-];
+type PaymentStatus = "PENDING" | "UNALLOCATED" | "RECONCILED" | "FAILED";
+type Payment = { id: string; payment_reference: string; receipt_number: string; organisation_id: string; customer: string; invoice_id?: string | null; invoice_number?: string | null; amount: number; currency: string; method: string; bank_reference?: string | null; proof_available?: boolean; status: PaymentStatus; received_at: string };
+type Organisation = { id: string; name: string };
+type InvoiceOption = { id: string; invoice_number: string; organisation_id: string; customer: string; balance: number; currency: string };
+type Payload = { payments?: Payment[]; organisations?: Organisation[]; invoices?: InvoiceOption[] };
+const money = (amount: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 2 }).format(amount);
+const localDateTime = () => { const date = new Date(); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0, 16); };
 
 export default function FinancePaymentsRoute() {
-	const [payments, setPayments] = useState<PaymentRecord[]>(initialPayments);
-	const [searchQuery, setSearchQuery] = useState("");
-	const [statusFilter, setStatusFilter] = useState<string>("ALL");
-	const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
-	const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(null);
+	const location = useLocation();
+	const navigate = useNavigate();
+	const isRecordPage = location.pathname.endsWith("/new");
+	const [payments, setPayments] = useState<Payment[]>([]);
+	const [organisations, setOrganisations] = useState<Organisation[]>([]);
+	const [invoices, setInvoices] = useState<InvoiceOption[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState("");
+	const [query, setQuery] = useState("");
+	const [filter, setFilter] = useState("ALL");
+	const [saving, setSaving] = useState(false);
+	const [customerId, setCustomerId] = useState("");
+	const [invoiceId, setInvoiceId] = useState("");
+	const [amount, setAmount] = useState("");
+	const [bankReference, setBankReference] = useState("");
+	const [proofFile, setProofFile] = useState<File | null>(null);
+	const [receivedAt, setReceivedAt] = useState(localDateTime);
+	const [invoiceChoices, setInvoiceChoices] = useState<Record<string, string>>({});
+	const [updating, setUpdating] = useState<string | null>(null);
 
-	const [newCustomer, setNewCustomer] = useState("");
-	const [newAmount, setNewAmount] = useState("");
-	const [newMethod, setNewMethod] = useState("Bank Transfer");
-	const [newInvoiceRef, setNewInvoiceRef] = useState(invoices[0]?.number ?? "");
-	const [newBankRef, setNewBankRef] = useState("");
+	const load = async () => {
+		setLoading(true); setError("");
+		try {
+			const response = await http.get("/finance/payments/"); const body = response.data as Resp;
+			if (body.error) throw new Error(typeof body.data === "string" ? body.data : "Could not load payments.");
+			const data = (body.code ?? {}) as Payload;
+			setPayments(Array.isArray(data.payments) ? data.payments : []);
+			setOrganisations(Array.isArray(data.organisations) ? data.organisations : []);
+			setInvoices(Array.isArray(data.invoices) ? data.invoices : []);
+		} catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load payments."); }
+		finally { setLoading(false); }
+	};
+	useEffect(() => { void load(); }, []);
 
-	const filteredPayments = useMemo(() => {
-		return payments.filter((item) => {
-			const matchesSearch =
-				item.customer.toLowerCase().includes(searchQuery.toLowerCase()) ||
-				item.reference.toLowerCase().includes(searchQuery.toLowerCase()) ||
-				item.receiptNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-				item.bankRef.toLowerCase().includes(searchQuery.toLowerCase()) ||
-				item.invoiceRef.toLowerCase().includes(searchQuery.toLowerCase());
+	const filtered = useMemo(() => payments.filter((item) => {
+		const text = `${item.payment_reference} ${item.receipt_number} ${item.customer} ${item.invoice_number ?? ""} ${item.bank_reference ?? ""}`.toLowerCase();
+		return text.includes(query.trim().toLowerCase()) && (filter === "ALL" || item.status === filter);
+	}), [payments, query, filter]);
+	const collected = payments.filter((item) => item.status === "RECONCILED").reduce((sum, item) => sum + item.amount, 0);
+	const pending = payments.filter((item) => item.status === "PENDING").reduce((sum, item) => sum + item.amount, 0);
+	const unallocated = payments.filter((item) => item.status === "UNALLOCATED").reduce((sum, item) => sum + item.amount, 0);
 
-			const matchesStatus =
-				statusFilter === "ALL" ? true : item.status.toUpperCase() === statusFilter.toUpperCase();
-
-			return matchesSearch && matchesStatus;
-		});
-	}, [payments, searchQuery, statusFilter]);
-
-	const handleRecordPayment = (e: React.FormEvent) => {
-		e.preventDefault();
-		if (!newCustomer || !newAmount) {
-			toast.error("Please fill in customer and amount.");
-			return;
-		}
-
-		const nextId = `pay-${payments.length + 1}`;
-		const nextReceiptNum = `TRN-RCP-00${841 + payments.length}`;
-		const nextRef = `TRN-PAY-2026-09${String(17 + payments.length).padStart(2, "0")}`;
-
-		const newRecord: PaymentRecord = {
-			id: nextId,
-			reference: nextRef,
-			receiptNumber: nextReceiptNum,
-			customer: newCustomer,
-			amount: newAmount.startsWith("₦") ? newAmount : `₦${newAmount}`,
-			method: newMethod,
-			date: "Just now · Today",
-			status: newInvoiceRef && newInvoiceRef !== "Pending match" ? "Reconciled" : "Unallocated",
-			invoiceRef: newInvoiceRef || "Pending match",
-			bankRef:
-				newBankRef || `REF-${Math.floor(1000000000 + Math.random() * 9000000000)}`,
-		};
-
-		setPayments([newRecord, ...payments]);
-		setIsRecordModalOpen(false);
-		setNewCustomer("");
-		setNewAmount("");
-		setNewBankRef("");
-		toast.success(`Payment ${nextReceiptNum} recorded locally.`);
+	const record = async (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault(); setSaving(true);
+		if (!proofFile) { toast.error("Upload proof of payment for this bank transfer."); setSaving(false); return; }
+		const data = new FormData(); data.set("organisation_id", customerId); data.set("invoice_id", invoiceId); data.set("amount", amount); data.set("method", "BANK_TRANSFER"); data.set("bank_reference", bankReference.trim()); data.set("received_at", receivedAt); data.set("proof_of_payment", proofFile);
+		try {
+			const response = await http.post("/finance/payments/", data); const body = response.data as Resp;
+			if (body.error) throw new Error(typeof body.data === "string" ? body.data : "Could not record this payment.");
+			const result = body.code as { receipt_number?: string } | null;
+			toast.success(`Payment recorded${result?.receipt_number ? ` · ${result.receipt_number}` : ""}.`);
+			setCustomerId(""); setInvoiceId(""); setAmount(""); setBankReference(""); setProofFile(null); setReceivedAt(localDateTime()); navigate("/finance/payments"); await load();
+		} catch (reason) { toast.error(reason instanceof Error ? reason.message : "Could not record this payment."); }
+		finally { setSaving(false); }
 	};
 
-	const handleDownloadLedger = () => {
-		const csvContent = [
-			[
-				"Receipt",
-				"Reference",
-				"Customer",
-				"Amount",
-				"Method",
-				"Date",
-				"Status",
-				"Invoice",
-				"Bank Ref",
-			].join(","),
-			...payments.map((p) =>
-				[
-					p.receiptNumber,
-					p.reference,
-					`"${p.customer}"`,
-					`"${p.amount}"`,
-					`"${p.method}"`,
-					`"${p.date}"`,
-					p.status,
-					p.invoiceRef,
-					p.bankRef,
-				].join(",")
-			),
-		].join("\n");
-
-		const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-		const url = URL.createObjectURL(blob);
-		const link = document.createElement("a");
-		link.href = url;
-		link.setAttribute(
-			"download",
-			`TRINU-Payments-Ledger-${new Date().toISOString().slice(0, 10)}.csv`
-		);
-		document.body.appendChild(link);
-		link.click();
-		document.body.removeChild(link);
-		toast.success("Payments ledger exported locally.");
+	const decide = async (payment: Payment, decision: "RECONCILED" | "UNALLOCATED" | "FAILED") => {
+		const match = invoiceChoices[payment.id] || payment.invoice_id || "";
+		if (decision === "RECONCILED" && !match) { toast.error("Choose an invoice before reconciling this receipt."); return; }
+		setUpdating(payment.id);
+		const data = new FormData(); data.set("id", payment.id); data.set("decision", decision); data.set("invoice_id", decision === "RECONCILED" ? match : "");
+		try {
+			const response = await http.post("/finance/payments/reconcile/", data); const body = response.data as Resp;
+			if (body.error) throw new Error(typeof body.data === "string" ? body.data : "Could not update reconciliation.");
+			toast.success(`Receipt ${payment.receipt_number} updated.`); await load();
+		} catch (reason) { toast.error(reason instanceof Error ? reason.message : "Could not update reconciliation."); }
+		finally { setUpdating(null); }
 	};
 
-	return (
-		<AppShell title="Payments & Receipts" eyebrow="Finance Workspace · Reconciliation">
-			<div className="flex flex-wrap items-end justify-between gap-4">
-				<div>
-					<p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft">
-						Treasury & Audit Control · Abuja Flagship Facility
-					</p>
-					<h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-						Payments & Receipt Reconciliation
-					</h2>
-					<p className="mt-2 max-w-2xl text-sm leading-6 text-ink-soft">
-						Track bank confirmations, receipts, unallocated deposits, and terminal invoice
-						settlements.
-					</p>
-				</div>
-				<div className="flex flex-wrap items-center gap-2">
-					<Button
-						variant="outline"
-						className="border-line bg-paper text-ink"
-						onClick={handleDownloadLedger}
-					>
-						<Download className="size-4" /> Export Ledger
-					</Button>
-					<Button
-						className="bg-orange text-white hover:bg-orange-deep"
-						onClick={() => setIsRecordModalOpen(true)}
-					>
-						<Plus className="size-4" /> Record Payment
-					</Button>
-				</div>
-			</div>
+	const exportCsv = () => {
+		const columns = ["Payment", "Receipt", "Customer", "Invoice", "Amount", "Method", "Bank reference", "Received", "Status"];
+		const rows = filtered.map((item) => [item.payment_reference, item.receipt_number, item.customer, item.invoice_number, item.amount, item.method, item.bank_reference, item.received_at, item.status]);
+		const csv = [columns, ...rows].map((row) => row.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+		const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); const link = document.createElement("a"); link.href = url; link.download = "trinu-payments.csv"; link.click(); URL.revokeObjectURL(url);
+	};
 
-			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-				<Metric
-					label="Total Collected"
-					value="₦8.12m"
-					detail="September · +14% vs Aug"
-					tone="success"
-					icon={Wallet}
-				/>
-				<Metric
-					label="Unallocated Transfers"
-					value="₦640k"
-					detail="2 deposits require matching"
-					tone="warning"
-					icon={AlertTriangle}
-				/>
-				<Metric
-					label="Failed Transfers"
-					value="1"
-					detail="Requires payer bank trace"
-					tone="critical"
-					icon={Clock3}
-				/>
-				<Metric
-					label="Settlement Ratio"
-					value="98.2%"
-					detail="Same-day invoice matching"
-					tone="success"
-					icon={Check}
-				/>
-			</div>
-
-			<section className="rounded-xl bg-paper ring-1 ring-line">
-				<div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
-					<div className="relative min-w-[260px] flex-1">
-						<Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
-						<Input
-							value={searchQuery}
-							onChange={(e) => setSearchQuery(e.target.value)}
-							placeholder="Search by customer, receipt, reference, or bank ref..."
-							className="h-10 border-line bg-sand pl-9 text-sm text-ink"
-						/>
-					</div>
-
-					<div className="flex items-center gap-2">
-						<div className="flex items-center gap-1 text-xs text-ink-soft">
-							<Filter className="size-3.5" /> Filter status:
-						</div>
-						{(["ALL", "Reconciled", "Unallocated", "Pending", "Failed"] as const).map(
-							(status) => (
-								<button
-									key={status}
-									onClick={() => setStatusFilter(status)}
-									className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-										statusFilter === status
-											? "bg-ink text-sand"
-											: "bg-sand text-ink-soft hover:bg-sand-2 hover:text-ink"
-									}`}
-								>
-									{status}
-								</button>
-							)
-						)}
-					</div>
-				</div>
-
-				<div className="overflow-x-auto">
-					<table className="w-full min-w-[850px] text-left text-sm">
-						<thead>
-							<tr className="border-b border-line bg-sand/40 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-								<th className="px-4 py-3 font-medium">Receipt / Ref</th>
-								<th className="px-4 py-3 font-medium">Customer / Payer</th>
-								<th className="px-4 py-3 font-medium">Channel / Bank Ref</th>
-								<th className="px-4 py-3 font-medium">Amount</th>
-								<th className="px-4 py-3 font-medium">Date</th>
-								<th className="px-4 py-3 font-medium">Invoice Match</th>
-								<th className="px-4 py-3 font-medium">Status</th>
-								<th className="px-4 py-3 font-medium text-right">Action</th>
-							</tr>
-						</thead>
-						<tbody className="divide-y divide-line">
-							{filteredPayments.map((item) => (
-								<tr key={item.id} className="transition-colors hover:bg-sand/60">
-									<td className="px-4 py-3.5 font-mono text-xs">
-										<span className="font-semibold text-orange-deep">{item.receiptNumber}</span>
-										<span className="block text-[10px] text-ink-soft">{item.reference}</span>
-									</td>
-									<td className="px-4 py-3.5">
-										<p className="font-medium text-ink">{item.customer}</p>
-									</td>
-									<td className="px-4 py-3.5">
-										<p className="text-xs text-ink">{item.method}</p>
-										<p className="font-mono text-[10px] text-ink-soft">{item.bankRef}</p>
-									</td>
-									<td className="px-4 py-3.5 font-mono font-semibold text-ink">{item.amount}</td>
-									<td className="px-4 py-3.5 text-xs text-ink-soft">{item.date}</td>
-									<td className="px-4 py-3.5 font-mono text-xs">
-										{item.invoiceRef === "Pending match" ? (
-											<span className="text-coral">Pending match</span>
-										) : (
-											<span className="text-ink">{item.invoiceRef}</span>
-										)}
-									</td>
-									<td className="px-4 py-3.5">
-										<StatusBadge label={item.status} tone={statusTone(item.status)} />
-									</td>
-									<td className="px-4 py-3.5 text-right">
-										<Button
-											variant="ghost"
-											size="sm"
-											onClick={() => setSelectedPayment(item)}
-											className="text-xs font-semibold text-orange-deep hover:bg-orange/10 hover:text-orange-deep"
-										>
-											{item.status === "Unallocated" ? "Allocate" : "View"}{" "}
-											<ArrowRight className="ml-1 size-3.5" />
-										</Button>
-									</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-
-				{filteredPayments.length === 0 && (
-					<div className="p-12 text-center">
-						<Receipt className="mx-auto size-8 text-ink-soft" />
-						<h3 className="mt-3 font-display text-base font-bold text-ink">No payments found</h3>
-						<p className="mt-1 text-xs text-ink-soft">
-							No transactions match your current query or filter criteria.
-						</p>
-					</div>
-				)}
-
-				<div className="flex items-center justify-between border-t border-line px-4 py-3 font-mono text-[10px] text-ink-soft">
-					<span>
-						Showing {filteredPayments.length} of {payments.length} transactions
-					</span>
-					<span>Payment provider confirmed during Discovery</span>
-				</div>
-			</section>
-
-			{isRecordModalOpen && (
-				<div
-					className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 px-4 backdrop-blur-sm"
-					onMouseDown={(e) => e.target === e.currentTarget && setIsRecordModalOpen(false)}
-				>
-					<div className="w-full max-w-lg rounded-xl bg-paper p-6 shadow-2xl ring-1 ring-line">
-						<div className="flex items-center justify-between border-b border-line pb-4">
-							<div>
-								<p className="font-mono text-[10px] uppercase tracking-[0.16em] text-orange-deep">
-									Treasury Intake
-								</p>
-								<h3 className="mt-1 font-display text-xl font-bold text-ink">
-									Record Customer Payment
-								</h3>
-							</div>
-							<Button
-								variant="ghost"
-								size="icon"
-								onClick={() => setIsRecordModalOpen(false)}
-								aria-label="Close dialog"
-							>
-								<X />
-							</Button>
-						</div>
-
-						<form onSubmit={handleRecordPayment} className="mt-5 space-y-4">
-							<div>
-								<label className="block font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-									Customer / Payer Organization
-								</label>
-								<Input
-									required
-									placeholder="e.g. Atlantic Trade Nigeria Ltd"
-									value={newCustomer}
-									onChange={(e) => setNewCustomer(e.target.value)}
-									className="mt-1.5 border-line bg-sand text-ink"
-								/>
-							</div>
-
-							<div className="grid grid-cols-2 gap-3">
-								<div>
-									<label className="block font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-										Amount (NGN)
-									</label>
-									<Input
-										required
-										placeholder="e.g. 1,450,000"
-										value={newAmount}
-										onChange={(e) => setNewAmount(e.target.value)}
-										className="mt-1.5 border-line bg-sand font-mono text-ink"
-									/>
-								</div>
-								<div>
-									<label className="block font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-										Payment Channel
-									</label>
-									<select
-										value={newMethod}
-										onChange={(e) => setNewMethod(e.target.value)}
-										className="mt-1.5 h-10 w-full rounded-md border border-line bg-sand px-3 text-xs font-medium text-ink outline-none"
-									>
-										<option>Bank Transfer</option>
-										<option>Card Payment</option>
-										<option>USSD</option>
-									</select>
-								</div>
-							</div>
-
-							<div className="grid grid-cols-2 gap-3">
-								<div>
-									<label className="block font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-										Match with Invoice
-									</label>
-									<select
-										value={newInvoiceRef}
-										onChange={(e) => setNewInvoiceRef(e.target.value)}
-										className="mt-1.5 h-10 w-full rounded-md border border-line bg-sand px-3 font-mono text-xs text-ink outline-none"
-									>
-										<option value="">Leave unallocated</option>
-										{invoices.map((inv) => (
-											<option key={inv.number} value={inv.number}>
-												{inv.number} ({inv.amount})
-											</option>
-										))}
-									</select>
-								</div>
-								<div>
-									<label className="block font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-										Bank Reference / Session ID
-									</label>
-									<Input
-										placeholder="e.g. NIP-998234812"
-										value={newBankRef}
-										onChange={(e) => setNewBankRef(e.target.value)}
-										className="mt-1.5 border-line bg-sand font-mono text-xs text-ink"
-									/>
-								</div>
-							</div>
-
-							<div className="flex justify-end gap-2 border-t border-line pt-4">
-								<Button
-									type="button"
-									variant="outline"
-									onClick={() => setIsRecordModalOpen(false)}
-								>
-									Cancel
-								</Button>
-								<Button type="submit" className="bg-orange text-white hover:bg-orange-deep">
-									Confirm & Post Receipt
-								</Button>
-							</div>
-						</form>
-					</div>
-				</div>
-			)}
-
-			{selectedPayment && (
-				<div
-					className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 px-4 backdrop-blur-sm"
-					onMouseDown={(e) => e.target === e.currentTarget && setSelectedPayment(null)}
-				>
-					<div className="w-full max-w-md rounded-xl bg-paper p-6 shadow-2xl ring-1 ring-line">
-						<div className="flex items-center justify-between border-b border-line pb-4">
-							<div>
-								<p className="font-mono text-[10px] uppercase tracking-[0.16em] text-orange-deep">
-									Receipt Details
-								</p>
-								<h3 className="mt-1 font-display text-xl font-bold text-ink">
-									{selectedPayment.receiptNumber}
-								</h3>
-							</div>
-							<Button
-								variant="ghost"
-								size="icon"
-								onClick={() => setSelectedPayment(null)}
-								aria-label="Close dialog"
-							>
-								<X />
-							</Button>
-						</div>
-
-						<div className="mt-4 space-y-3 rounded-lg bg-sand p-4 text-xs ring-1 ring-line">
-							<div className="flex justify-between">
-								<span className="text-ink-soft">Payer</span>
-								<span className="font-semibold text-ink">{selectedPayment.customer}</span>
-							</div>
-							<div className="flex justify-between">
-								<span className="text-ink-soft">Amount</span>
-								<span className="font-mono font-bold text-ink">{selectedPayment.amount}</span>
-							</div>
-							<div className="flex justify-between">
-								<span className="text-ink-soft">Channel</span>
-								<span className="text-ink">{selectedPayment.method}</span>
-							</div>
-							<div className="flex justify-between">
-								<span className="text-ink-soft">Bank Session ID</span>
-								<span className="font-mono text-ink-soft">{selectedPayment.bankRef}</span>
-							</div>
-							<div className="flex justify-between">
-								<span className="text-ink-soft">Matched Invoice</span>
-								<span className="font-mono font-medium text-orange-deep">
-									{selectedPayment.invoiceRef}
-								</span>
-							</div>
-							<div className="flex justify-between">
-								<span className="text-ink-soft">Status</span>
-								<StatusBadge
-									label={selectedPayment.status}
-									tone={statusTone(selectedPayment.status)}
-								/>
-							</div>
-						</div>
-
-						<div className="mt-5 flex gap-2">
-							<Button
-								variant="outline"
-								className="w-1/2 border-line bg-paper text-ink"
-								onClick={() => {
-									toast.success(`Receipt ${selectedPayment.receiptNumber} prepared for download.`);
-									setSelectedPayment(null);
-								}}
-							>
-								<Download className="mr-1.5 size-4" /> Download PDF
-							</Button>
-							<Button
-								className="w-1/2 bg-orange text-white hover:bg-orange-deep"
-								onClick={() => {
-									toast.success(`Payment ${selectedPayment.receiptNumber} marked verified.`);
-									setSelectedPayment(null);
-								}}
-							>
-								Verify Deposit
-							</Button>
-						</div>
-					</div>
-				</div>
-			)}
-		</AppShell>
-	);
+	const customerInvoices = invoices.filter((invoice) => invoice.organisation_id === customerId);
+	const closeRecordPage = () => navigate("/finance/payments");
+	const recordForm = <form onSubmit={record} className="space-y-4"><label className="block text-xs font-semibold text-ink-soft">Customer<select required value={customerId} onChange={(event) => { setCustomerId(event.target.value); setInvoiceId(""); }} className="mt-1.5 h-10 w-full rounded-md border border-line bg-sand px-3 text-sm text-ink"><option value="">Select a verified organisation</option>{organisations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="block text-xs font-semibold text-ink-soft">Invoice match (optional)<select value={invoiceId} onChange={(event) => setInvoiceId(event.target.value)} className="mt-1.5 h-10 w-full rounded-md border border-line bg-sand px-3 text-sm text-ink"><option value="">Leave unallocated</option>{customerInvoices.map((item) => <option key={item.id} value={item.id}>{item.invoice_number} · balance {money(item.balance)}</option>)}</select></label><div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-ink-soft">Amount<Input required min="0.01" step="0.01" type="number" value={amount} onChange={(event) => setAmount(event.target.value)} className="mt-1.5 border-line bg-sand text-ink" /></label><label className="block text-xs font-semibold text-ink-soft">Method<select value="BANK_TRANSFER" disabled className="mt-1.5 h-10 w-full rounded-md border border-line bg-sand px-3 text-sm text-ink"><option value="BANK_TRANSFER">Bank transfer</option></select></label></div><label className="block text-xs font-semibold text-ink-soft">Bank transfer reference <span className="text-coral">*</span><Input required maxLength={150} value={bankReference} onChange={(event) => setBankReference(event.target.value)} className="mt-1.5 border-line bg-sand text-ink" /></label><label className="block text-xs font-semibold text-ink-soft">Proof of payment <span className="text-coral">*</span><Input required type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={(event) => setProofFile(event.target.files?.[0] ?? null)} className="mt-1.5 border-line bg-sand" /><span className="mt-1 block font-normal text-ink-soft">PDF, JPEG, PNG, or WebP up to 10 MB.</span></label><label className="block text-xs font-semibold text-ink-soft">Received at<Input required type="datetime-local" value={receivedAt} onChange={(event) => setReceivedAt(event.target.value)} className="mt-1.5 border-line bg-sand text-ink" /></label><p className="rounded-md bg-orange/10 p-3 text-xs leading-5 text-orange-deep">New bank transfer receipts remain pending until finance verifies the supplied proof and reconciles them.</p><div className="flex justify-end gap-2 border-t border-line pt-4"><Button type="button" variant="outline" onClick={closeRecordPage}>Cancel</Button><Button type="submit" disabled={saving || loading || !organisations.length} className="bg-orange text-white hover:bg-orange-deep">{saving ? "Saving…" : "Record payment"} <ArrowRight /></Button></div></form>;
+	return <AppShell title="Payments & Receipts" eyebrow="Finance Workspace · Reconciliation">
+		<WorkspacePageHeader eyebrow={isRecordPage ? "Treasury · New receipt" : "Treasury & audit control"} title={isRecordPage ? "Record an incoming payment" : "Payments & receipt reconciliation"} detail={isRecordPage ? "Record a customer payment and optionally match it to an open invoice." : "Record incoming receipts, match them to open invoices, and keep reconciliation status auditable."} actions={isRecordPage ? <Button variant="outline" onClick={closeRecordPage} className="border-line bg-paper text-ink">Back to payments</Button> : <>
+			<Button variant="outline" onClick={exportCsv} disabled={!filtered.length} className="border-line bg-paper text-ink"><Download className="size-4" /> Export ledger</Button>
+			<Link to="/finance/payments/new" className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-orange px-4 text-sm font-semibold text-white hover:bg-orange-deep"><Plus className="size-4" /> Record payment</Link>
+		</>} />
+		{error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-coral/30 bg-coral/5 p-4 text-sm text-coral"><span>{error}</span><Button variant="outline" size="sm" disabled={loading} onClick={() => void load()}>{loading ? "Retrying…" : "Retry"}</Button></div>}
+		{isRecordPage ? <section className="max-w-2xl rounded-xl bg-paper p-5 ring-1 ring-line sm:p-7">{loading ? <p className="py-8 text-center text-sm text-ink-soft">Loading payment options…</p> : recordForm}</section> : <>
+		<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Reconciled" value={money(collected)} detail="Matched to invoices" tone="success" icon={Wallet} /><Metric label="Awaiting reconciliation" value={money(pending)} detail={`${payments.filter((item) => item.status === "PENDING").length} allocated receipts`} tone="warning" icon={Clock3} /><Metric label="Unallocated" value={money(unallocated)} detail={`${payments.filter((item) => item.status === "UNALLOCATED").length} unmatched receipts`} tone="warning" icon={CreditCard} /><Metric label="Receipts" value={String(payments.length)} detail="All ledger records" icon={Check} /></div>
+		<section className="rounded-xl bg-paper ring-1 ring-line"><div className="flex flex-wrap items-center gap-2 border-b border-line p-4"><div className="relative min-w-[240px] flex-1"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search receipt, customer, invoice, reference..." className="h-10 border-line bg-sand pl-9 text-ink" /></div><select value={filter} onChange={(event) => setFilter(event.target.value)} className="h-10 rounded-md border border-line bg-paper px-3 text-xs text-ink"><option value="ALL">All statuses</option>{["PENDING", "UNALLOCATED", "RECONCILED", "FAILED"].map((status) => <option key={status}>{status}</option>)}</select><Button variant="outline" onClick={() => void load()} disabled={loading}>Refresh</Button></div>
+			<div className="overflow-x-auto"><table className="w-full min-w-[1100px] text-left text-sm"><thead><tr className="border-b border-line bg-sand/40 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft"><th className="px-4 py-3">Payment / receipt</th><th className="px-4 py-3">Customer / invoice</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Method / reference</th><th className="px-4 py-3">Received</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Reconciliation</th></tr></thead><tbody className="divide-y divide-line">{filtered.map((payment) => <tr key={payment.id} className="align-top hover:bg-sand/60"><td className="px-4 py-4"><p className="font-mono text-xs font-semibold text-orange-deep">{payment.payment_reference}</p><p className="mt-1 font-mono text-[10px] text-ink-soft">{payment.receipt_number}</p>{payment.proof_available && <a className="mt-2 inline-flex text-xs font-semibold text-orange-deep underline" href={"/api/finance/payments/proof/" + payment.id + "/"} target="_blank" rel="noreferrer">View transfer proof</a>}</td><td className="px-4 py-4"><p className="font-medium text-ink">{payment.customer}</p><p className="mt-1 font-mono text-[10px] text-ink-soft">{payment.invoice_number || "No invoice match"}</p></td><td className="px-4 py-4 font-mono text-xs font-bold text-ink">{money(payment.amount)}</td><td className="px-4 py-4 text-xs text-ink-soft">{payment.method.replaceAll("_", " ")}<p className="mt-1 font-mono text-[10px]">{payment.bank_reference || "—"}</p></td><td className="px-4 py-4 text-xs text-ink-soft">{new Date(payment.received_at).toLocaleString()}</td><td className="px-4 py-4"><StatusBadge label={payment.status} tone={statusTone(payment.status)} /></td><td className="min-w-56 px-4 py-4">{["PENDING", "UNALLOCATED"].includes(payment.status) ? payment.method === "CARD" ? <span className="text-xs text-ink-soft">Awaiting automatic Flutterwave verification</span> : <div className="flex flex-col gap-2"><select aria-label={`Invoice match for ${payment.receipt_number}`} disabled={!!payment.invoice_id} value={invoiceChoices[payment.id] ?? payment.invoice_id ?? ""} onChange={(event) => setInvoiceChoices((current) => ({ ...current, [payment.id]: event.target.value }))} className="h-9 rounded-md border border-line bg-paper px-2 text-xs"><option value="">Choose open invoice</option>{invoices.filter((item) => item.organisation_id === payment.organisation_id).map((item) => <option key={item.id} value={item.id}>{item.invoice_number} · {money(item.balance)}</option>)}</select><div className="flex gap-2"><Button size="sm" disabled={updating === payment.id || !payment.proof_available} onClick={() => void decide(payment, "RECONCILED")} className="h-8 bg-teal text-white hover:bg-teal-deep">Reconcile</Button><Button size="sm" variant="outline" disabled={updating === payment.id} onClick={() => void decide(payment, "FAILED")} className="h-8">Mark failed</Button></div></div> : <span className="text-xs text-ink-soft">No action required</span>}</td></tr>)}</tbody></table></div>
+			{loading && <div className="p-10 text-center text-sm text-ink-soft">Loading payment records…</div>}{!loading && !filtered.length && !error && <div className="p-10 text-center text-sm text-ink-soft">No payments match your filters.</div>}<div className="border-t border-line px-4 py-3 font-mono text-[10px] text-ink-soft">Showing {filtered.length} of {payments.length} payment records · NGN</div>
+		</section></>}
+	</AppShell>;
 }

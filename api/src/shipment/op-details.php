@@ -25,32 +25,7 @@
         }
 
         $accountType = (string) ($my_details->account_type ?? "");
-        $systemRoleId = (string) ($my_details->system_role_id ?? "");
-
-        if ($accountType !== "system" || $systemRoleId === "") {
-            echo json_encode([
-                "error" => true,
-                "data" => "You do not have permission to view shipments.",
-                "code" => null
-            ]);
-            exit;
-        }
-
-        $permStmt = $conn->prepare("
-            SELECT 1
-            FROM role_permissions rp
-            INNER JOIN permissions p ON p.id = rp.permission_id
-            WHERE rp.role_id = :role_id
-            AND p.permission_key = :permission_key
-            LIMIT 1
-        ");
-
-        $permStmt->execute([
-            ":role_id" => $systemRoleId,
-            ":permission_key" => "operations.view"
-        ]);
-
-        if (!$permStmt->fetchColumn()) {
+        if ($accountType !== "system") {
             echo json_encode([
                 "error" => true,
                 "data" => "You do not have permission to view shipments.",

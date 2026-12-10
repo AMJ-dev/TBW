@@ -229,6 +229,7 @@
         }
 
         try {
+            if ($redis === null) return false;
             $redis->setex('trinu:integration_settings:v1', 300, json_encode($settings, JSON_THROW_ON_ERROR));
             return true;
         } catch (Throwable $e) {
@@ -302,19 +303,6 @@
         }
         return $user;
     }
-    function send_otp($user_id, $email, $full_name){ 
-        global $conn, $date_time;
-        $otp = generate_otp();
-        
-        $message = "Your verification code is $otp. Please, don\'t disclose this to anyone.";
-        send_email($email, $full_name, strtoupper("email verification"), $message);
-
-        $save_otp=$conn->prepare("UPDATE email_otp SET otp=:otp, date_time=:date_time WHERE user_id=:user_id");
-        $save_otp->bindValue(':otp', $otp); 
-        $save_otp->bindValue(':date_time', $date_time);
-        $save_otp->bindValue(':user_id', $user_id); 
-        return $save_otp->execute();
-    }
     function hide_email($email){
         $em   = explode("@", strtolower($email));
         $name = implode('@', array_slice($em, 0, count($em) - 1));
@@ -349,4 +337,71 @@
         $stmt->bindValue(':entity_name', $entity_name);
         $stmt->bindValue(':user_email', $user_email);
         $stmt->execute();
+    }
+    function verify_flutterwave($tx_ref, $transaction_id, $amount, $private_key = null) {
+        global $flutter_private_key;
+        $tx_ref = trim((string) $tx_ref);
+        $transaction_id = trim((string) $transaction_id);
+        $private_key = trim((string) ($private_key ?? $flutter_private_key ?? ""));
+        $expectedAmount = (int) round((float) $amount * 100);
+
+        if ($tx_ref === "" || !preg_match('/^[0-9]{1,30}$/', $transaction_id) || $expectedAmount <= 0 || $private_key === "") {
+            return ["status" => false, "message" => "Flutterwave payment details are incomplete."];
+        }
+        if (!function_exists("curl_init")) {
+            return ["status" => false, "message" => "The server does not have cURL enabled for Flutterwave payments."];
+        }
+
+        $curl = curl_init("https://api.flutterwave.com/v3/transactions/" . rawurlencode($transaction_id) . "/verify");
+        if ($curl === false) return ["status" => false, "message" => "Could not initialize Flutterwave verification."];
+        curl_setopt_array($curl, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_HTTPHEADER => [
+                "Accept: application/json",
+                "Authorization: Bearer " . $private_key
+            ]
+        ]);
+
+        $response = curl_exec($curl);
+        $httpCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($curl);
+        curl_close($curl);
+
+        if (!is_string($response) || $response === "" || $curlError !== "") {
+            return ["status" => false, "message" => "Could not reach Flutterwave to verify this payment."];
+        }
+        if ($httpCode !== 200) return ["status" => false, "message" => "Flutterwave verification returned HTTP " . $httpCode . "."];
+
+        $payload = json_decode($response, true);
+        $data = is_array($payload) ? ($payload["data"] ?? null) : null;
+        if (!is_array($data) || ($payload["status"] ?? "") !== "success") {
+            return ["status" => false, "message" => is_array($payload) ? (string) ($payload["message"] ?? "Transaction verification failed.") : "Transaction verification failed."];
+        }
+
+        $verifiedReference = (string) ($data["tx_ref"] ?? "");
+        $verifiedId = (string) ($data["id"] ?? "");
+        $verifiedStatus = strtolower((string) ($data["status"] ?? ""));
+        $verifiedCurrency = strtoupper((string) ($data["currency"] ?? ""));
+        $verifiedAmount = (int) round((float) ($data["amount"] ?? 0) * 100);
+        if (!hash_equals($tx_ref, $verifiedReference)
+            || !hash_equals($transaction_id, $verifiedId)
+            || $verifiedStatus !== "successful"
+            || $verifiedCurrency !== "NGN"
+            || $verifiedAmount !== $expectedAmount) {
+            return ["status" => false, "message" => "Flutterwave could not verify this payment against its reference, amount, currency, and status."];
+        }
+
+        return [
+            "status" => true,
+            "amount" => (float) ($data["amount"] ?? 0),
+            "email" => (string) ($data["customer"]["email"] ?? ""),
+            "reference" => $verifiedReference,
+            "transaction_id" => $verifiedId,
+            "data" => $data
+        ];
     }

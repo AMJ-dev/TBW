@@ -963,6 +963,10 @@ export default function RegisterPage() {
 
 									{step === 1 && (
 										<div className="space-y-5">
+											<div className="flex items-start gap-3 rounded-xl border border-orange/20 bg-orange/5 p-4">
+												<ShieldCheck className="mt-0.5 size-5 shrink-0 text-orange-deep" />
+												<div><p className="text-sm font-semibold text-ink">You will be the organisation administrator</p><p className="mt-1 text-xs leading-5 text-ink-soft">The person creating this organisation gets full access and can create access groups for colleagues after registration.</p></div>
+											</div>
 											<label className="block">
 												<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
 													Organisation name

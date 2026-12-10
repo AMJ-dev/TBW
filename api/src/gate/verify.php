@@ -497,6 +497,22 @@
             $checks["financial"] = null;
             $checks["release"] = null;
 
+            $activeHoldQuery = $conn->prepare("
+                SELECT DISTINCT h.hold_type, c.container_no
+                FROM gate_appointment_containers ac
+                INNER JOIN portal_shipment_containers c
+                    ON UPPER(TRIM(c.container_no)) = UPPER(TRIM(ac.container_no))
+                INNER JOIN portal_shipment_holds h
+                    ON h.shipment_id = c.shipment_id
+                    AND h.released_at IS NULL
+                    AND ((h.container_scoped = 0 AND h.container_id IS NULL) OR h.container_id = c.id)
+                WHERE ac.appointment_id = :appointment_id
+            ");
+            $activeHoldQuery->execute([":appointment_id" => $pass["appointment_id"]]);
+            foreach ($activeHoldQuery->fetchAll(PDO::FETCH_ASSOC) as $activeHold) {
+                $holds[] = "Active " . $activeHold["hold_type"] . " hold applies to " . $activeHold["container_no"];
+            }
+
             $holds[] = "Financial clearance must be verified by the gate-out API";
             $holds[] = "Release authorisation must be verified by the gate-out API";
         }

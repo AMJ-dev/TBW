@@ -34,20 +34,14 @@ try {
 
         FROM organisations o
 
+        LEFT JOIN users owner
+            ON owner.organisation_id = o.id
+            AND owner.account_type = 'organisation'
+            AND owner.is_organisation_admin = 1
         LEFT JOIN organisation_members om
             ON om.organisation_id = o.id
+            AND om.user_id = owner.id
             AND om.membership_status != 'revoked'
-            AND om.role_id = (
-                SELECT id
-                FROM roles
-                WHERE role_key = 'organisation_owner'
-                AND scope = 'organisation'
-                AND is_active = 1
-                LIMIT 1
-            )
-
-        LEFT JOIN users owner
-            ON owner.id = om.user_id
 
         WHERE o.id = :id
         LIMIT 1
@@ -80,6 +74,8 @@ try {
             u.phone,
             u.pics,
             u.account_type,
+            u.is_organisation_admin,
+            u.access_group_id,
             u.account_status,
             u.email_verified_at,
             u.phone_verified_at,
@@ -88,12 +84,6 @@ try {
             u.password_changed_at,
             u.created_at AS user_created_at,
             u.updated_at AS user_updated_at,
-
-            om.role_id,
-            r.role_key,
-            r.role_name,
-            r.scope AS role_scope,
-            r.description AS role_description,
 
             om.job_title,
             om.membership_status,
@@ -106,18 +96,9 @@ try {
         INNER JOIN users u
             ON u.id = om.user_id
 
-        LEFT JOIN roles r
-            ON r.id = om.role_id
-
         WHERE om.organisation_id = :organisation_id
         AND om.membership_status != 'revoked'
-
-        ORDER BY
-            CASE
-                WHEN r.role_key = 'organisation_owner' THEN 0
-                ELSE 1
-            END,
-            om.created_at ASC
+        ORDER BY u.is_organisation_admin DESC, om.created_at ASC
     ");
 
     $staffStmt->execute([
@@ -406,40 +387,6 @@ try {
 
     $memberSummary = $memberSummaryStmt->fetch(PDO::FETCH_ASSOC);
 
-    $rolesStmt = $conn->prepare("
-        SELECT
-            r.id,
-            r.role_key,
-            r.role_name,
-            r.scope,
-            r.description,
-            r.is_active
-
-        FROM roles r
-
-        INNER JOIN organisation_members om
-            ON om.role_id = r.id
-
-        WHERE om.organisation_id = :organisation_id
-        AND om.membership_status != 'revoked'
-
-        GROUP BY
-            r.id,
-            r.role_key,
-            r.role_name,
-            r.scope,
-            r.description,
-            r.is_active
-
-        ORDER BY r.role_name ASC
-    ");
-
-    $rolesStmt->execute([
-        ":organisation_id" => $id
-    ]);
-
-    $roles = $rolesStmt->fetchAll(PDO::FETCH_ASSOC);
-
     $containers = [];
 
     echo json_encode([
@@ -452,7 +399,6 @@ try {
             "document_summary" => $documentSummary,
             "registrations" => $registrations,
             "member_summary" => $memberSummary,
-            "roles" => $roles,
             "containers" => $containers
         ]
     ]);

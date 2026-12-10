@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
-import UserContext, { type User, type UserRole, type LoginData } from "@/lib/userContext";
+import UserContext, { type User, type LoginData } from "@/lib/userContext";
 import { useLocation } from 'react-router-dom';
 import { http, type Resp } from "@/lib/httpClient";
 
@@ -10,9 +10,7 @@ export default function UserProvider({ children }: PropsWithChildren) {
     const [auth, setAuth] = useState(false);
     const [my_id, setMyID] = useState<string | null>(null);
     const [my_details, setMyDetails] = useState<User | null>(null);
-    const [role, setRole] = useState<UserRole | null>(null);
     const [route, setRoute] = useState("/portal");
-    const [privileges, setPrivileges] = useState<string[]>([]);
     const [permissions, setPermissions] = useState<string[]>([]);
 
     const fetchingProfile = useRef(false);
@@ -26,6 +24,7 @@ export default function UserProvider({ children }: PropsWithChildren) {
         const keys = [
             "remember",
             "user",
+            // Remove stale role-based session keys from older app versions.
             "role",
             "route",
             "privileges",
@@ -42,16 +41,14 @@ export default function UserProvider({ children }: PropsWithChildren) {
         setAuth(false);
         setMyID(null);
         setMyDetails(null);
-        setRole(null);
         setRoute("/portal");
-        setPrivileges([]);
         setPermissions([]);
 
         clearStorage();
     }, [clearStorage]);
 
     const updateProfile = useCallback((data: any) => {
-        if (!data?.user || !data?.role) return false;
+        if (!data?.user) return false;
         
         const user: User = {
             id: data.user.id,
@@ -61,33 +58,28 @@ export default function UserProvider({ children }: PropsWithChildren) {
             full_name: data.user.full_name,
             account_type: data.user.account_type,
             account_status: data.user.account_status,
-            organisation_status: data.organisation?.verification_status
-        };
-
-        const userRole: UserRole = {
-            id: data.role.id,
-            key: data.role.key,
-            name: data.role.name,
-            scope: data.role.scope
+            organisation_status: data.organisation?.verification_status,
+            is_organisation_admin: Boolean(data.user.is_organisation_admin),
+            is_system_admin: Boolean(data.user.is_system_admin),
+            access_group_id: data.user.access_group_id ?? null,
+            access_group_name: data.user.access_group_name ?? null,
+            account_label: data.user.account_label ?? (data.user.is_system_admin ? "Trinu Administrator" : data.user.is_organisation_admin ? "Organisation Administrator" : data.user.access_group_name ?? (data.user.account_type === "system" ? "Terminal Staff" : "Organisation User")),
+            access_control_enabled: Boolean(data.user.access_control_enabled),
+            access_pages: Array.isArray(data.user.access_pages) ? data.user.access_pages : []
         };
 
         const userRoute = data.route || "/portal";
-        const userPrivileges = Array.isArray(data.privileges) ? data.privileges : [];
         const userPermissions = Array.isArray(data.permissions) ? data.permissions : [];
 
         const storage = getStorage();
 
         storage.setItem("user", JSON.stringify(user));
-        storage.setItem("role", JSON.stringify(userRole));
         storage.setItem("route", userRoute);
-        storage.setItem("privileges", JSON.stringify(userPrivileges));
         storage.setItem("permissions", JSON.stringify(userPermissions));
 
         setMyDetails(user);
         setMyID(user.id);
-        setRole(userRole);
         setRoute(userRoute);
-        setPrivileges(userPrivileges);
         setPermissions(userPermissions);
         setAuth(true);
 
@@ -135,24 +127,32 @@ export default function UserProvider({ children }: PropsWithChildren) {
         const storage = remember ? localStorage : sessionStorage;
 
         const storedUser = storage.getItem("user");
-        const storedRole = storage.getItem("role");
         const storedRoute = storage.getItem("route");
-        const storedPrivileges = storage.getItem("privileges");
         const storedPermissions = storage.getItem("permissions");
 
-        if (storedUser && storedRole) {
+        if (storedUser) {
             try {
-                const user = JSON.parse(storedUser);
-                const userRole = JSON.parse(storedRole);
-
-                const userPrivileges = storedPrivileges ? JSON.parse(storedPrivileges) : [];
+                const user = JSON.parse(storedUser) as User;
+                const legacyAccountType = JSON.parse(storage.getItem("role") || "null") as { key?: string } | null;
+                if (!user.is_system_admin && user.account_type === "system" && legacyAccountType?.key === "system_admin") {
+                    user.is_system_admin = true;
+                }
+                if (!user.is_organisation_admin && user.account_type === "organisation" && legacyAccountType?.key === "organisation_owner") {
+                    user.is_organisation_admin = true;
+                }
+                if (!user.account_label) {
+                    user.account_label = user.is_system_admin ? "Trinu Administrator" : user.is_organisation_admin ? "Organisation Administrator" : user.access_group_name ?? (user.account_type === "system" ? "Terminal Staff" : "Organisation User");
+                }
                 const userPermissions = storedPermissions ? JSON.parse(storedPermissions) : [];
 
+                storage.setItem("user", JSON.stringify(user));
+                localStorage.removeItem("role");
+                localStorage.removeItem("privileges");
+                sessionStorage.removeItem("role");
+                sessionStorage.removeItem("privileges");
                 setMyDetails(user);
                 setMyID(user.id);
-                setRole(userRole);
                 setRoute(storedRoute || "/portal");
-                setPrivileges(userPrivileges);
                 setPermissions(userPermissions);
                 setAuth(true);
             } catch {
@@ -193,33 +193,28 @@ export default function UserProvider({ children }: PropsWithChildren) {
         storage.setItem("remember", data.remember ? "1" : "0");
 
         storage.setItem("user", JSON.stringify(data.user));
-        storage.setItem("role", JSON.stringify(data.role));
         storage.setItem("route", data.route);
-
-        storage.setItem("privileges", JSON.stringify(data.privileges));
         storage.setItem("permissions", JSON.stringify(data.permissions));
 
         if (data.remember) {
             sessionStorage.removeItem("remember");
             sessionStorage.removeItem("user");
-            sessionStorage.removeItem("role");
             sessionStorage.removeItem("route");
+            sessionStorage.removeItem("role");
             sessionStorage.removeItem("privileges");
             sessionStorage.removeItem("permissions");
         } else {
             localStorage.removeItem("remember");
             localStorage.removeItem("user");
-            localStorage.removeItem("role");
             localStorage.removeItem("route");
+            localStorage.removeItem("role");
             localStorage.removeItem("privileges");
             localStorage.removeItem("permissions");
         }
 
         setMyDetails(data.user);
         setMyID(data.user.id);
-        setRole(data.role);
         setRoute(data.route || "/portal");
-        setPrivileges(data.privileges || []);
         setPermissions(data.permissions || []);
         setAuth(true);
         await fetchUser();
@@ -227,34 +222,26 @@ export default function UserProvider({ children }: PropsWithChildren) {
 
     const hasPermission = useCallback(
         (permission: string) => {
-            if (role?.key === "system_admin") return true;
+            if (my_details?.is_system_admin || my_details?.is_organisation_admin) return true;
             return permissions.includes(permission);
         },
-        [role, permissions]
+        [permissions, my_details]
     );
 
     const hasAnyPermission = useCallback(
         (required: string[]) => {
-            if (role?.key === "system_admin") return true;
+            if (my_details?.is_system_admin || my_details?.is_organisation_admin) return true;
             return required.some(permission => permissions.includes(permission));
         },
-        [role, permissions]
+        [permissions, my_details]
     );
 
     const hasAllPermissions = useCallback(
         (required: string[]) => {
-            if (role?.key === "system_admin") return true;
+            if (my_details?.is_system_admin || my_details?.is_organisation_admin) return true;
             return required.every(permission => permissions.includes(permission));
         },
-        [role, permissions]
-    );
-
-    const hasPrivilege = useCallback(
-        (privilege: string) => {
-            if (role?.key === "system_admin") return true;
-            return privileges.includes(privilege);
-        },
-        [role, privileges]
+        [permissions, my_details]
     );
 
     const value = useMemo(
@@ -262,18 +249,14 @@ export default function UserProvider({ children }: PropsWithChildren) {
             auth,
             my_id,
             my_details,
-            role,
             route,
-            privileges,
             permissions,
             hydrated,
             detailsReady,
             setAuth,
             setMyID,
             setMyDetails,
-            setRole,
             setRoute,
-            setPrivileges,
             setPermissions,
             setHydrated,
             setDetailsReady,
@@ -282,16 +265,13 @@ export default function UserProvider({ children }: PropsWithChildren) {
             hasPermission,
             hasAnyPermission,
             hasAllPermissions,
-            hasPrivilege,
             fetchUser
         }),
         [
             auth,
             my_id,
             my_details,
-            role,
             route,
-            privileges,
             permissions,
             hydrated,
             detailsReady,
@@ -300,7 +280,6 @@ export default function UserProvider({ children }: PropsWithChildren) {
             hasPermission,
             hasAnyPermission,
             hasAllPermissions,
-            hasPrivilege,
             fetchUser
         ]
     );

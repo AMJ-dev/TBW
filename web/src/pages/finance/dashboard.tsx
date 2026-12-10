@@ -1,240 +1,162 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock3, Coins, Download, RefreshCw, TrendingUp, Wallet } from "lucide-react";
 import { Link } from "@/components/router-link";
-import { toast } from "sonner";
-import {
-	AlertTriangle,
-	ArrowRight,
-	BarChart3,
-	CheckCircle2,
-	Coins,
-	Download,
-	TrendingUp,
-	Wallet,
-} from "lucide-react";
-import { AppShell, StatusBadge, Metric } from "@/components/auth-shell";
+import { AppShell, Metric, StatusBadge, WorkspacePageHeader, statusTone } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
+import { http, type Resp } from "@/lib/httpClient";
+
+type Invoice = {
+	id: string;
+	invoice_number: string;
+	customer: string;
+	category: string;
+	amount: number;
+	balance: number;
+	paid_amount: number;
+	issued_at: string;
+	display_status: string;
+};
+
+type Payment = {
+	id: string;
+	payment_reference: string;
+	receipt_number: string;
+	customer: string;
+	amount: number;
+	currency: string;
+	status: string;
+	received_at: string;
+};
+
+type FinanceDashboardData = { invoices: Invoice[]; payments: Payment[] };
+type LedgerPayload = { invoices?: Invoice[]; payments?: Payment[] };
+
+const money = (amount: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 2 }).format(amount);
+const displayDate = (value: string) => {
+	const parsed = new Date(value.includes("T") ? value : value.replace(" ", "T"));
+	return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString("en-NG", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+};
 
 export default function FinanceDashboardRoute() {
-	const revenueStreams = [
-		{
-			label: "Terminal Handling Charges (THC)",
-			amount: "₦14.2m",
-			share: "52%",
-			trend: "+8.4%",
-		},
-		{
-			label: "Bonded Yard Storage & Escalation",
-			amount: "₦7.8m",
-			share: "28%",
-			trend: "+12.1%",
-		},
-		{
-			label: "Examination Coordination",
-			amount: "₦3.4m",
-			share: "12%",
-			trend: "+4.2%",
-		},
-		{
-			label: "Reefer Cold Chain Monitoring",
-			amount: "₦1.6m",
-			share: "6%",
-			trend: "+15.0%",
-		},
-		{
-			label: "Weighbridge Operations",
-			amount: "₦540k",
-			share: "2%",
-			trend: "+1.8%",
-		},
-	];
+	const [data, setData] = useState<FinanceDashboardData>({ invoices: [], payments: [] });
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState("");
 
-	const recentSettlements = [
-		{
-			customer: "Atlantic Trade Nigeria Ltd",
-			amount: "₦1,850,000",
-			ref: "TRN-RCP-00841",
-			date: "Today · 11:24",
-			status: "Reconciled",
-		},
-		{
-			customer: "Kano Freight Forwarders",
-			amount: "₦2,640,000",
-			ref: "TRN-RCP-00842",
-			date: "Yesterday",
-			status: "Reconciled",
-		},
-		{
-			customer: "Meridian Customs Services",
-			amount: "₦980,000",
-			ref: "TRN-RCP-00844",
-			date: "07 Sep 2026",
-			status: "Reconciled",
-		},
-		{
-			customer: "Sahara Energy Logistics",
-			amount: "₦640,000",
-			ref: "TRN-RCP-00843",
-			date: "08 Sep 2026",
-			status: "Pending",
-		},
-	];
+	const load = useCallback(async () => {
+		setLoading(true);
+		setError("");
+		try {
+			const [invoiceResponse, paymentResponse] = await Promise.all([
+				http.get("/finance/invoices/"),
+				http.get("/finance/payments/"),
+			]);
+			const invoiceResult = invoiceResponse.data as Resp;
+			const paymentResult = paymentResponse.data as Resp;
+			if (invoiceResult.error || paymentResult.error) {
+				throw new Error("Could not load the finance ledgers.");
+			}
+			const invoicePayload = (invoiceResult.code ?? {}) as LedgerPayload;
+			const paymentPayload = (paymentResult.code ?? {}) as LedgerPayload;
+			setData({
+				invoices: Array.isArray(invoicePayload.invoices) ? invoicePayload.invoices : [],
+				payments: Array.isArray(paymentPayload.payments) ? paymentPayload.payments : [],
+			});
+		} catch (reason) {
+			setData({ invoices: [], payments: [] });
+			setError(reason instanceof Error ? reason.message : "Could not load the finance ledgers.");
+		} finally {
+			setLoading(false);
+		}
+	}, []);
+
+	useEffect(() => { void load(); }, [load]);
+
+	const metrics = useMemo(() => {
+		const now = new Date();
+		const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+		const monthPayments = data.payments.filter((payment) => payment.status === "RECONCILED" && payment.received_at.startsWith(monthKey));
+		const outstandingInvoices = data.invoices.filter((invoice) => invoice.display_status !== "Void" && invoice.balance > 0);
+		const unallocatedPayments = data.payments.filter((payment) => payment.status === "UNALLOCATED");
+		const pendingPayments = data.payments.filter((payment) => payment.status === "PENDING");
+		const categoryTotals = new Map<string, number>();
+		for (const invoice of data.invoices) {
+			if (invoice.display_status === "Void") continue;
+			categoryTotals.set(invoice.category, (categoryTotals.get(invoice.category) ?? 0) + invoice.amount);
+		}
+		const totalInvoiced = [...categoryTotals.values()].reduce((sum, value) => sum + value, 0);
+		const categories = [...categoryTotals.entries()]
+			.map(([label, amount]) => ({ label, amount, share: totalInvoiced > 0 ? amount / totalInvoiced * 100 : 0 }))
+			.sort((a, b) => b.amount - a.amount);
+		return {
+			monthCollections: monthPayments.reduce((sum, payment) => sum + payment.amount, 0),
+			monthPaymentCount: monthPayments.length,
+			outstanding: outstandingInvoices.reduce((sum, invoice) => sum + Math.max(0, invoice.balance), 0),
+			overdue: outstandingInvoices.filter((invoice) => invoice.display_status === "Overdue"),
+			unallocated: unallocatedPayments.reduce((sum, payment) => sum + payment.amount, 0),
+			unallocatedCount: unallocatedPayments.length,
+			pending: pendingPayments.reduce((sum, payment) => sum + payment.amount, 0),
+			pendingCount: pendingPayments.length,
+			categories,
+		};
+	}, [data]);
+
+	const recentPayments = data.payments.slice(0, 6);
 
 	return (
 		<AppShell title="Finance Dashboard" eyebrow="Finance Workspace · Revenue & Collections">
-			<div className="flex flex-wrap items-end justify-between gap-4">
-				<div>
-					<p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft">
-						Commercial analytics · Treasury & collections
-					</p>
-					<h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-						Revenue performance & settlement liquidity
-					</h2>
-					<p className="mt-2 max-w-2xl text-sm leading-6 text-ink-soft">
-						Monitor terminal collections, storage accruals, bank settlements, and overdue
-						invoices.
-					</p>
-				</div>
-				<div className="flex gap-2">
-					<Button
-						variant="outline"
-						className="border-line bg-paper text-ink"
-						onClick={() => toast.success("Executive finance summary exported locally.")}
-					>
-						<Download className="size-4" /> Download Report
-					</Button>
-					<Link to="/finance/invoices">
-						<Button className="bg-orange text-white hover:bg-orange-deep">
-							View Invoices <ArrowRight className="size-4" />
-						</Button>
-					</Link>
-				</div>
-			</div>
+			<WorkspacePageHeader
+				eyebrow="Commercial analytics · Treasury & collections"
+				title="Revenue performance & settlement liquidity"
+				detail="Current figures are calculated from issued invoices and the payment ledger."
+				actions={<>
+					<Link to="/reports/financial"><Button variant="outline" className="border-line bg-paper text-ink"><Download className="size-4" /> Financial report</Button></Link>
+					<Button variant="outline" onClick={() => void load()} disabled={loading} className="border-line bg-paper text-ink" aria-label="Refresh finance dashboard"><RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /></Button>
+					<Link to="/finance/invoices"><Button className="bg-orange text-white hover:bg-orange-deep">View invoices <ArrowRight className="size-4" /></Button></Link>
+				</>}
+			/>
+
+			{error && <div role="alert" className="rounded-lg border border-coral/30 bg-coral/5 p-4 text-sm text-coral">{error}</div>}
 
 			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-				<Metric
-					label="M-T-D Collections"
-					value="₦27.54m"
-					detail="+14.2% vs target"
-					tone="success"
-					icon={Wallet}
-				/>
-				<Metric
-					label="Outstanding Receivables"
-					value="₦4.49m"
-					detail="2 invoices overdue"
-					tone="critical"
-					icon={AlertTriangle}
-				/>
-				<Metric
-					label="Unallocated Receipts"
-					value="₦640k"
-					detail="2 pending deposit matches"
-					tone="warning"
-					icon={Coins}
-				/>
-				<Metric
-					label="Collection Efficiency"
-					value="94.8%"
-					detail="Avg collection: 3.2 days"
-					tone="success"
-					icon={TrendingUp}
-				/>
+				<Metric label="Month-to-date Collections" value={loading ? "…" : money(metrics.monthCollections)} detail={`${metrics.monthPaymentCount} reconciled receipts this month`} tone="success" icon={Wallet} />
+				<Metric label="Outstanding Receivables" value={loading ? "…" : money(metrics.outstanding)} detail={`${metrics.overdue.length} overdue invoices`} tone={metrics.overdue.length ? "critical" : "info"} icon={AlertTriangle} />
+				<Metric label="Unallocated Receipts" value={loading ? "…" : money(metrics.unallocated)} detail={`${metrics.unallocatedCount} receipts need an invoice match`} tone="warning" icon={Coins} />
+				<Metric label="Awaiting Reconciliation" value={loading ? "…" : money(metrics.pending)} detail={`${metrics.pendingCount} receipts awaiting review`} tone="info" icon={Clock3} />
 			</div>
 
 			<div className="grid gap-6 lg:grid-cols-12">
 				<section className="rounded-xl bg-paper p-6 ring-1 ring-line lg:col-span-7">
 					<div className="flex items-center justify-between border-b border-line pb-4">
-						<div>
-							<h3 className="font-display text-base font-bold text-ink">
-								Revenue streams breakdown
-							</h3>
-							<p className="text-xs text-ink-soft">
-								Monthly fee distribution across terminal operations
-							</p>
+						<div><h3 className="font-display text-base font-bold text-ink">Issued charges by category</h3><p className="text-xs text-ink-soft">Non-void invoices returned by the finance ledger</p></div>
+						<Link to="/finance/tax" className="text-xs font-semibold text-orange-deep hover:underline">Review tax rules →</Link>
+					</div>
+					{loading ? <p className="py-10 text-center text-sm text-ink-soft">Loading invoice data…</p> : metrics.categories.length ? (
+						<div className="mt-5 space-y-4">
+							{metrics.categories.map((category) => (
+								<div key={category.label}>
+									<div className="flex items-center justify-between gap-3 text-xs"><span className="font-medium text-ink">{category.label}</span><div className="flex items-center gap-3"><span className="font-mono font-bold text-ink">{money(category.amount)}</span><span className="w-10 text-right font-mono text-ink-soft">{category.share.toFixed(0)}%</span></div></div>
+									<div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-sand"><div className="h-full rounded-full bg-orange" style={{ width: `${category.share}%` }} /></div>
+								</div>
+							))}
 						</div>
-						<span className="font-mono text-xs font-semibold text-orange-deep">
-							Total: ₦27.54m
-						</span>
-					</div>
-
-					<div className="mt-5 space-y-4">
-						{revenueStreams.map((s) => (
-							<div key={s.label}>
-								<div className="flex items-center justify-between text-xs">
-									<span className="font-medium text-ink">{s.label}</span>
-									<div className="flex items-center gap-3">
-										<span className="font-mono font-bold text-ink">{s.amount}</span>
-										<span className="font-mono text-[10px] text-orange-deep">
-											{s.trend}
-										</span>
-										<span className="w-10 text-right font-mono text-xs text-ink-soft">
-											{s.share}
-										</span>
-									</div>
-								</div>
-								<div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-sand">
-									<div
-										className="h-full rounded-full bg-orange"
-										style={{ width: s.share }}
-									/>
-								</div>
-							</div>
-						))}
-					</div>
-
-					<div className="mt-6 flex items-center justify-between border-t border-line pt-4 text-xs text-ink-soft">
-						<span>Storage escalation applies after configured free days</span>
-						<Link
-							to="/finance/tariffs"
-							className="font-semibold text-orange-deep hover:underline"
-						>
-							Inspect Tariff Matrix →
-						</Link>
-					</div>
+					) : <p className="py-10 text-center text-sm text-ink-soft">No issued invoices are recorded yet.</p>}
+					<div className="mt-6 flex items-center justify-between border-t border-line pt-4 text-xs text-ink-soft"><span>{data.invoices.length.toLocaleString()} invoices in the loaded ledger</span><Link to="/finance/collections" className="font-semibold text-orange-deep hover:underline">Open collections →</Link></div>
 				</section>
 
 				<section className="rounded-xl bg-paper p-6 ring-1 ring-line lg:col-span-5">
-					<div className="flex items-center justify-between border-b border-line pb-4">
-						<div>
-							<h3 className="font-display text-base font-bold text-ink">
-								Recent bank settlements
-							</h3>
-							<p className="text-xs text-ink-soft">Confirmed receipts reconciled this week</p>
-						</div>
-						<Link
-							to="/finance/payments"
-							className="text-xs font-semibold text-orange-deep hover:underline"
-						>
-							View All
-						</Link>
-					</div>
-
-					<div className="mt-4 divide-y divide-line">
-						{recentSettlements.map((item) => (
-							<div key={item.ref} className="py-3 first:pt-0 last:pb-0">
-								<div className="flex items-center justify-between">
-									<p className="text-xs font-semibold text-ink">{item.customer}</p>
-									<span className="font-mono text-xs font-bold text-orange-deep">
-										{item.amount}
-									</span>
+					<div className="flex items-center justify-between border-b border-line pb-4"><div><h3 className="font-display text-base font-bold text-ink">Recent receipts</h3><p className="text-xs text-ink-soft">Latest entries in the payments ledger</p></div><Link to="/finance/payments" className="text-xs font-semibold text-orange-deep hover:underline">View All</Link></div>
+					{loading ? <p className="py-8 text-center text-sm text-ink-soft">Loading payment data…</p> : recentPayments.length ? (
+						<div className="mt-2 divide-y divide-line">
+							{recentPayments.map((payment) => (
+								<div key={payment.id} className="py-3 first:pt-3 last:pb-0">
+									<div className="flex items-start justify-between gap-3"><p className="text-xs font-semibold text-ink">{payment.customer}</p><span className="whitespace-nowrap font-mono text-xs font-bold text-orange-deep">{money(payment.amount)}</span></div>
+									<div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-soft"><span className="font-mono">{payment.receipt_number || payment.payment_reference}</span><StatusBadge label={payment.status.replaceAll("_", " ")} tone={statusTone(payment.status)} /></div>
+									<p className="mt-1 text-[10px] text-ink-soft">Received {displayDate(payment.received_at)}</p>
 								</div>
-								<div className="mt-1 flex items-center justify-between text-[11px] text-ink-soft">
-									<span className="font-mono">{item.ref}</span>
-									<span>{item.date}</span>
-								</div>
-							</div>
-						))}
-					</div>
-
-					<div className="mt-6 rounded-lg bg-sand p-4 ring-1 ring-line">
-						<div className="flex items-center gap-2">
-							<CheckCircle2 className="size-4 text-orange" />
-							<p className="text-xs font-semibold text-ink">Financial clearance signal</p>
+							))}
 						</div>
-						<p className="mt-1 text-[11px] leading-5 text-ink-soft">
-							Satisfied financial obligations are surfaced to the release workflow.
-							Authorised release remains with the responsible officer.
-						</p>
-					</div>
+					) : <p className="py-8 text-center text-sm text-ink-soft">No receipts are recorded yet.</p>}
+					<div className="mt-6 rounded-lg bg-sand p-4 ring-1 ring-line"><div className="flex items-center gap-2"><CheckCircle2 className="size-4 text-orange" /><p className="text-xs font-semibold text-ink">Financial clearance signal</p></div><p className="mt-1 text-[11px] leading-5 text-ink-soft">Reconciled payments update invoice balances. Release authorisation remains with the responsible officer.</p></div>
 				</section>
 			</div>
 		</AppShell>

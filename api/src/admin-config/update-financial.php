@@ -1,5 +1,31 @@
 <?php
-    require_once dirname(__DIR__, 2) . "/include/verify-user.php";
+require_once dirname(__DIR__, 2) . "/finance/common.php";
+finance_require_system_user();
+
+$chargeRulesRaw = $_POST["charge_rules"] ?? null;
+$submittedChargeRules = null;
+if ($chargeRulesRaw !== null) {
+    if (($my_details->account_type ?? "") !== "system" || !(bool)($my_details->is_system_admin ?? false)) {
+        finance_reply(true, "Only a system administrator can edit terminal charge tariffs.", null, 403);
+    }
+
+    $submittedChargeRules = is_array($chargeRulesRaw) ? $chargeRulesRaw : json_decode((string) $chargeRulesRaw, true);
+    if (!is_array($submittedChargeRules) || !$submittedChargeRules) {
+        finance_reply(true, "Submit the complete terminal charge tariff.", null, 422);
+    }
+    $seenRules = [];
+    foreach ($submittedChargeRules as $rule) {
+        $chargeKey = trim((string) ($rule["charge_key"] ?? ""));
+        $containerSize = strtoupper(trim((string) ($rule["container_size"] ?? "")));
+        $amount = $rule["amount"] ?? null;
+        $signature = $chargeKey . "|" . $containerSize;
+        if (!preg_match('/^[a-z0-9_]{1,80}$/i', $chargeKey) || !in_array($containerSize, ["ALL", "20FT", "40FT"], true) || isset($seenRules[$signature]) || !is_numeric($amount) || !is_finite((float) $amount) || (float) $amount <= 0 || (float) $amount > 99999999999999.99) {
+            finance_reply(true, "Each terminal charge needs a unique configured key, container basis, and positive rate.", null, 422);
+        }
+        $seenRules[$signature] = number_format((float) $amount, 2, ".", "");
+    }
+    $submittedChargeRules = $seenRules;
+}
 
     try {
         $baseCurrency = strtoupper(trim((string) ($_POST["base_currency"] ?? "")));
@@ -59,11 +85,37 @@
         ");
         $q->bindValue(":config_key", "default", PDO::PARAM_STR);
         $q->execute();
-        $existing = $q->fetch(PDO::FETCH_ASSOC);
 
+        $existing = $q->fetch(PDO::FETCH_ASSOC);
         $oldValues = $existing ?: null;
         $configurationId = $existing["id"] ?? generateId();
 
+        $oldChargeRules = [];
+        if ($submittedChargeRules !== null) {
+            $ruleQuery = $conn->query("SELECT charge_key, container_size, amount FROM finance_charge_rules ORDER BY charge_key, container_size FOR UPDATE");
+            $existingRules = $ruleQuery->fetchAll(PDO::FETCH_ASSOC);
+            if (count($existingRules) !== count($submittedChargeRules)) {
+                throw new InvalidArgumentException("The terminal charge tariff changed. Reload the page and try again.");
+            }
+
+            $updateRule = $conn->prepare("UPDATE finance_charge_rules SET amount = :amount, updated_at = CURRENT_TIMESTAMP WHERE charge_key = :charge_key AND container_size = :container_size");
+            foreach ($existingRules as $rule) {
+                $signature = (string) $rule["charge_key"] . "|" . strtoupper((string) $rule["container_size"]);
+                if (!array_key_exists($signature, $submittedChargeRules)) {
+                    throw new InvalidArgumentException("The terminal charge tariff changed. Reload the page and try again.");
+                }
+                $oldChargeRules[$signature] = (float) $rule["amount"];
+                $updateRule->execute([
+                    ":amount" => $submittedChargeRules[$signature],
+                    ":charge_key" => $rule["charge_key"],
+                    ":container_size" => $rule["container_size"]
+                ]);
+            }
+            $newValues["charge_rules"] = $submittedChargeRules;
+        }
+        $oldAuditValues = $submittedChargeRules !== null
+            ? ["financial_configuration" => $oldValues, "charge_rules" => $oldChargeRules]
+            : $oldValues;
         if ($existing) {
             $q = $conn->prepare("
                 UPDATE financial_configuration
@@ -154,14 +206,16 @@
         $q->bindValue(":entity_id", $configurationId, PDO::PARAM_STR);
         $q->bindValue(
             ":description",
-            $existing ? "Import charge configuration updated." : "Import charge configuration created.",
+            $submittedChargeRules !== null
+                ? "Financial and terminal charge configuration updated."
+                : ($existing ? "Import charge configuration updated." : "Import charge configuration created."),
             PDO::PARAM_STR
         );
         $q->bindValue(":reason", $changeReason, PDO::PARAM_STR);
         $q->bindValue(
             ":old_values",
-            $oldValues === null ? null : json_encode($oldValues, JSON_THROW_ON_ERROR),
-            $oldValues === null ? PDO::PARAM_NULL : PDO::PARAM_STR
+            $oldAuditValues === null ? null : json_encode($oldAuditValues, JSON_THROW_ON_ERROR),
+            $oldAuditValues === null ? PDO::PARAM_NULL : PDO::PARAM_STR
         );
         $q->bindValue(":new_values", json_encode($newValues, JSON_THROW_ON_ERROR), PDO::PARAM_STR);
         $q->bindValue(

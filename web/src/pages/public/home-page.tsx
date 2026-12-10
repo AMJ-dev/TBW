@@ -11,6 +11,7 @@ import {
 	Warehouse,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,15 +20,15 @@ import { PublicFrame, PublicStatus } from "@/components/public-shell";
 const audiences = [
 	[
 		"Importers & Traders",
-		"Clear your goods closer to home. Save time, save cost, and skip the long haul.",
+		"Coordinate bonded storage and handling closer to Abuja and Northern Nigerian markets.",
 	],
 	[
 		"Forwarders & Agents",
-		"We're a facility you plug into, not a competitor — your clients, your relationships, just faster infrastructure.",
+		"A bonded terminal partner for your client relationships, with coordinated handling and clear movement records.",
 	],
 	[
 		"Regulators & Government",
-		"Fully compliant, fully transparent, built to support existing customs processes.",
+		"Facilities and coordination for Customs processes. Regulatory decisions remain with the responsible authorities.",
 	],
 	[
 		"Transporters",
@@ -87,34 +88,39 @@ const journey = [
 	["Delivery", "Gate-out recorded and consignment closed."],
 ] as const;
 
-const notices = [
+const guides = [
 	{
-		date: "09 Sep 2026",
-		category: "Examination",
-		title: "Afternoon examination window confirmed",
+		action: "Request a quote",
+		category: "Planning",
+		title: "Prepare shipment details for a terminal quote",
+		path: "/quote",
 	},
 	{
-		date: "08 Sep 2026",
-		category: "Gate",
-		title: "Managed morning queue at Gate 3",
+		action: "Track cargo",
+		category: "Tracking",
+		title: "Look up a container, bill of lading, or terminal reference",
+		path: "/tracking",
 	},
 	{
-		date: "05 Sep 2026",
-		category: "Documents",
-		title: "Supporting record checklist updated",
+		action: "Calculate an estimate",
+		category: "Customs information",
+		title: "Review an indicative import-duty estimate",
+		path: "/calculate-duty",
 	},
 ] as const;
 
 export default function HomePage() {
-	const [trackRef, setTrackRef] = useState("TRIU1234567");
+	const navigate = useNavigate();
+	const [trackRef, setTrackRef] = useState("");
 
 	const handleTrack = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		if (!trackRef.trim()) {
+		const reference = trackRef.trim().toUpperCase();
+		if (!reference) {
 			toast.error("Enter a container, BL, or terminal reference.");
 			return;
 		}
-		toast.success(`Looking up ${trackRef.trim().toUpperCase()}…`);
+		navigate(`/tracking?ref=${encodeURIComponent(reference)}`);
 	};
 
 	return (
@@ -134,15 +140,14 @@ export default function HomePage() {
 						<div className="relative z-10 max-w-3xl">
 							<p className="mb-5 inline-flex items-center gap-2 rounded-full bg-sand px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-orange ring-1 ring-orange/25">
 								<span className="size-1.5 rounded-full bg-orange" />
-								Abuja · Flagship Facility · Live operations
+								Abuja · Flagship Facility · Cargo coordination
 							</p>
 							<h1 className="max-w-3xl font-display text-5xl font-bold leading-[0.98] text-ink sm:text-6xl lg:text-7xl">
 								TRÏNŪ brings the port closer —{" "}
 								<span className="text-orange">so trade in Abuja moves at Abuja's pace.</span>
 							</h1>
 							<p className="mt-6 max-w-xl text-base leading-7 text-ink-soft sm:text-lg">
-								Clear your goods closer to home. Save time, save cost, and skip the trip to 
-								Lagos, Kano and Port Harcourt - with customs coordination built in.
+								Coordinate bonded storage and cargo handling closer to Abuja and Northern Nigeria, with support for the applicable Customs processes.
 							</p>
 							<div className="mt-8 flex flex-wrap gap-3">
 								<Link to="/tracking">
@@ -174,9 +179,9 @@ export default function HomePage() {
 									</p>
 								</div>
 								<div>
-									<p className="font-display text-2xl font-bold text-ink">24/7</p>
+									<p className="font-display text-2xl font-bold text-ink">Public</p>
 									<p className="mt-1 font-mono text-[12px] uppercase tracking-[0.14em] text-ink-soft">
-										Operational visibility
+										Cargo tracking
 									</p>
 								</div>
 							</div>
@@ -195,27 +200,27 @@ export default function HomePage() {
 							<div className="relative flex items-center justify-between">
 								<div>
 									<p className="font-mono  font-bold text-[12px] uppercase tracking-[0.18em] text-sand/60">
-										Public cargo view
+										Cargo movement journey
 									</p>
 									<p className="mt-1 font-display text-xl font-bold text-sand">
-										TRN-IMP-002481
+										Arrival through collection
 									</p>
 								</div>
-								<PublicStatus label="Stored" tone="success" />
+								<PublicStatus label="Journey example" tone="info" />
 							</div>
 							<div className="relative mt-8 rounded-xl bg-sand/5 p-4 ring-1 ring-sand/15">
 								<div className="flex items-center justify-between">
 									<div>
 										<p className="font-mono text-[9px] uppercase tracking-[0.16em] text-sand/60">
-											Container
+											Lookup by
 										</p>
-										<p className="font-mono text-sm text-sand">TRIU1234567</p>
+										<p className="font-mono text-sm text-sand">Container · B/L · reference</p>
 									</div>
 									<div className="text-right">
 										<p className="font-mono text-[9px] uppercase tracking-[0.16em] text-sand/60">
-											Updated
+											Public result
 										</p>
-										<p className="font-mono text-sm text-sand">12 seconds ago</p>
+										<p className="font-mono text-sm text-sand">Status · next step</p>
 									</div>
 								</div>
 								<div className="mt-6 flex items-center gap-2">
@@ -272,11 +277,9 @@ export default function HomePage() {
 									/>
 								</div>
 							</div>
-							<Link to="/tracking">
-								<Button className="h-12 bg-orange text-white hover:bg-orange-deep">
-									Track cargo <ArrowRight />
-								</Button>
-							</Link>
+							<Button type="submit" className="h-12 bg-orange text-white hover:bg-orange-deep">
+								Track cargo <ArrowRight />
+							</Button>
 						</form>
 					</div>
 				</section>
@@ -362,45 +365,45 @@ export default function HomePage() {
 					</div>
 				</section>
 
-				{/* NOTICES */}
+								{/* CUSTOMER GUIDES */}
 				<section className="border-b border-line bg-paper">
 					<div className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
 						<div className="mb-8 flex flex-wrap items-end justify-between gap-4">
 							<div>
 								<p className="font-mono text-[15px] font-bold uppercase tracking-[0.18em] text-orange">
-									Latest notices
+										Customer guides
 								</p>
 								<h2 className="mt-2 font-display text-2xl font-bold text-ink sm:text-3xl">
-									Operational information worth planning around.
+										Start with the information you need for your next step.
 								</h2>
 							</div>
 							<Link
 								to="/news"
 								className="inline-flex items-center gap-2 text-sm font-semibold text-orange"
 							>
-								All notices <ArrowRight className="size-4" />
+								Browse FAQs <ArrowRight className="size-4" />
 							</Link>
 						</div>
 						<div className="grid gap-3 md:grid-cols-3">
-							{notices.map((notice) => (
+										{guides.map((guide) => (
 								<article
-									key={notice.title}
+									key={guide.title}
 									className="rounded-xl bg-sand p-5 ring-1 ring-line transition-colors hover:bg-sand-2"
 								>
 									<div className="flex items-center justify-between">
 										<span className="font-mono text-[15px] font-bold uppercase tracking-[0.14em] text-orange">
-											{notice.category}
+											{guide.category}
 										</span>
-										<span className="font-mono text-[15px] text-ink-soft">{notice.date}</span>
+										<span className="font-mono text-[11px] uppercase text-ink-soft">{guide.action}</span>
 									</div>
 									<h3 className="mt-4 font-display text-base font-bold text-ink">
-										{notice.title}
+										{guide.title}
 									</h3>
 									<Link
-										to="/news"
+										to={guide.path}
 										className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-semibold text-orange"
 									>
-										Read notice <ArrowRight className="size-3.5" />
+										Continue <ArrowRight className="size-3.5" />
 									</Link>
 								</article>
 							))}

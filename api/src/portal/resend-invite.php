@@ -34,13 +34,10 @@
                 om.membership_status,
                 u.id,
                 u.full_name,
-                u.email,
-                r.role_name
+                u.email
             FROM organisation_members om
             INNER JOIN users u
                 ON u.id = om.user_id
-            INNER JOIN roles r
-                ON r.id = om.role_id
             WHERE om.id = :membership_id
             AND om.user_id = :user_id
             AND om.organisation_id = :organisation_id
@@ -175,7 +172,7 @@
                             Assigned account role
                         </div>
                         <div style='font-size:17px;font-weight:700;color:#2B2A28;'>
-                            " . htmlspecialchars($member["role_name"], ENT_QUOTES, "UTF-8") . "
+                            Organisation user
                         </div>
                     </td>
                 </tr>

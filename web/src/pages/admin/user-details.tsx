@@ -35,8 +35,12 @@ interface UserDetail {
 	last_login_at?: string | null;
 	created_at?: string | null;
 	updated_at?: string | null;
-	role?: { key?: string; name?: string } | string | null;
-	role_in_org?: string | null;
+	access_label?: string | null;
+	access_group_name?: string | null;
+	access_control_enabled?: boolean;
+	is_organisation_admin?: boolean;
+	is_system_admin?: boolean;
+	job_title?: string | null;
 	organization?: {
 		id: string;
 		name: string;
@@ -77,12 +81,6 @@ const statusLabel: Record<string, string> = {
 	inactive: "Inactive",
 	approved: "Approved",
 	invited: "Invited",
-};
-
-const roleLabel = (role: UserDetail["role"]): string => {
-	if (!role) return "—";
-	if (typeof role === "string") return role;
-	return role.name ?? role.key ?? "—";
 };
 
 const formatDate = (input?: string | null) => {
@@ -334,9 +332,7 @@ export default function AdminUserDetailsPage() {
 								)}
 								<span className="inline-flex items-center gap-1.5">
 									<ShieldCheck className="size-3.5" />
-									{roleLabel(user.role) !== "—"
-										? roleLabel(user.role)
-										: user.role_in_org ?? "—"}
+									{user.access_label ?? user.access_group_name ?? "No access group"}
 								</span>
 								{user.organization?.name && (
 									<span className="inline-flex items-center gap-1.5">
@@ -443,13 +439,18 @@ export default function AdminUserDetailsPage() {
 							/>
 							<Field
 								icon={ShieldCheck}
-								label="System role"
-								value={roleLabel(user.role)}
+								label="Administrator status"
+								value={user.is_system_admin ? "Trinu administrator" : user.is_organisation_admin ? "Organisation administrator" : "Standard user"}
 							/>
 							<Field
 								icon={UsersRound}
-								label="Role in organisation"
-								value={user.role_in_org ?? "—"}
+								label="Access group"
+								value={user.is_system_admin || user.is_organisation_admin ? "Full access" : user.access_group_name ?? "No group assigned"}
+							/>
+							<Field
+								icon={Building2}
+								label="Job title"
+								value={user.job_title ?? "—"}
 							/>
 							<Field
 								icon={KeyRound}
@@ -653,7 +654,7 @@ export default function AdminUserDetailsPage() {
 						<p className="mt-2 text-[12px] leading-5 text-ink-soft">
 							Suspending an account immediately blocks sign-in and revokes
 							active sessions. Reactivation restores access with the same
-							role and permissions.
+							access group assignment.
 						</p>
 						<div className="mt-4 flex flex-wrap gap-2">
 							{canSuspend && (
