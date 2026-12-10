@@ -80,7 +80,7 @@ if (!function_exists("access_control_catalog")) {
             ["key" => "account.security", "name" => "Password and security", "path" => "/change-password"],
         ];
         $pageActions = [
-            "admin.overview" => ["view"], "admin.organisations" => ["view", "approve", "reject", "export"],
+            "admin.overview" => ["view"], "admin.organisations" => ["view", "add", "approve", "reject", "export"],
             "admin.users" => ["view", "manage", "add", "export"], "admin.enquiries" => ["view", "edit"],
             "admin.access_control" => ["view", "add", "edit", "delete", "assign"],
             "admin.audit" => ["view", "export"],
@@ -100,19 +100,19 @@ if (!function_exists("access_control_catalog")) {
             "reports.operations" => ["view", "export"], "reports.financial" => ["view", "export"], "reports.compliance" => ["view", "export"],
         ];
         $configurationActions = [
-            "admin.configuration.organisation" => ["view", "add", "delete"],
-            "admin.configuration.terminal" => ["view", "delete"],
-            "admin.configuration.cargo" => ["view", "add"],
-            "admin.configuration.documents" => ["view", "add", "delete"],
-            "admin.configuration.gate" => ["view", "add", "delete"],
-            "admin.configuration.gate_lanes" => ["view", "add"],
+            "admin.configuration.organisation" => ["view", "add", "edit", "delete"],
+            "admin.configuration.terminal" => ["view", "edit", "delete"],
+            "admin.configuration.cargo" => ["view", "add", "edit"],
+            "admin.configuration.documents" => ["view", "add", "edit", "delete"],
+            "admin.configuration.gate" => ["view", "add", "edit", "delete"],
+            "admin.configuration.gate_lanes" => ["view", "add", "edit"],
             "admin.configuration.locations" => ["view", "add", "edit"],
-            "admin.configuration.integrations" => ["view", "add", "delete"],
-            "admin.configuration.maintenance" => ["view", "add", "delete"],
-            "admin.configuration.notifications" => ["view", "add"],
-            "admin.configuration.security" => ["view"],
-            "admin.configuration.storage" => ["view", "add", "delete"],
-            "admin.configuration.financial" => ["view"],
+            "admin.configuration.integrations" => ["view", "add", "edit", "delete"],
+            "admin.configuration.maintenance" => ["view", "add", "edit", "delete"],
+            "admin.configuration.notifications" => ["view", "add", "edit"],
+            "admin.configuration.security" => ["view", "edit"],
+            "admin.configuration.storage" => ["view", "add", "edit", "delete"],
+            "admin.configuration.financial" => ["view", "edit"],
             "admin.configuration.customs_tariffs" => ["view", "add", "edit"],
             "admin.configuration.equipment" => ["view", "add", "edit"],
         ];
@@ -190,7 +190,7 @@ if (!function_exists("access_control_catalog")) {
 
     function access_control_request_page(string $requestPath, ?PDO $conn = null, ?object $user = null): ?string {
         $path = trim((string)(parse_url($requestPath, PHP_URL_PATH) ?: ""), "/");
-        $path = preg_replace('#^.*?/api/#', "", $path) ?? $path;
+        $path = preg_replace('#^(?:.*?/)?api/#i', "", $path) ?? $path;
         if ($conn !== null && $user !== null) {
             $scope = ($user->account_type ?? "") === "system" ? "system" : "organisation";
             $owner = $scope === "organisation" ? (string)($user->organisation_id ?? "") : "";
@@ -222,6 +222,7 @@ if (!function_exists("access_control_catalog")) {
             "admin/config/financial/update" => "admin.configuration.financial", "admin/config/financial" => "admin.configuration.financial",
             "admin/config/equipment/update" => "admin.configuration.equipment", "admin/config/equipment" => "admin.configuration.equipment",
             "admin/config/customs-tariffs/update" => "admin.configuration.customs_tariffs", "admin/config/customs-tariffs" => "admin.configuration.customs_tariffs",
+            "admin/config/search-location" => "admin.configuration.locations",
             "admin/config/hub" => "admin.configuration",
             "my-sessions" => "account.sessions", "my-profile" => "account.profile", "auth/profile" => "account.profile",
             "auth/change-password" => "account.security", "auth/mfa/setup" => "account.security",
@@ -233,6 +234,7 @@ if (!function_exists("access_control_catalog")) {
             "receiving" => "operations.receiving", "operations/inventory" => "operations.inventory", "inventory" => "operations.inventory",
             "operations/yards" => "operations.yard", "operations/yard" => "operations.yard", "yards" => "operations.yard", "operations/warehouses" => "operations.warehouse", "operations/warehouse" => "operations.warehouse",
             "operations/documents" => "operations.documentation", "operations/examination" => "operations.examinations",
+            "operations/manifests/validate" => "operations.manifest_review", "operations/manifests/flag" => "operations.manifest_review", "operations/manifests/match" => "operations.manifest_review",
             "examination" => "operations.examinations", "operations/holds" => "operations.holds", "operations/overstay" => "operations.overstay",
             "gate/" => "gate.in", "appointments/operations" => "gate.appointments", "appointments" => "portal.appointments",
             "finance/invoices" => "finance.invoices", "finance/payments" => "finance.payments", "finance/credit" => "finance.credit",
@@ -244,7 +246,7 @@ if (!function_exists("access_control_catalog")) {
             "portal/documents" => "portal.documents", "portal/finance/checkout" => "portal.payments", "portal/finance/verify" => "portal.payments",
             "portal/finance/overstay" => "portal.payments", "portal/finance" => "portal.invoices", "portal/credit" => "portal.credit",
             "portal/appointments" => "portal.appointments", "portal/passes" => "portal.passes", "portal/vehicles" => "portal.vehicles",
-            "vehicles" => "portal.vehicles", "driver/" => "portal.drivers", "drivers/assignments" => "portal.driver_assignments", "drivers" => "portal.drivers",
+            "vehicles" => "portal.vehicles", "driver/assign" => "portal.driver_assignments", "driver/unassign" => "portal.driver_assignments", "driver/" => "portal.drivers", "drivers/assignments" => "portal.driver_assignments", "drivers" => "portal.drivers",
         ];
         uksort($rules, fn($a, $b) => strlen($b) <=> strlen($a));
         foreach ($rules as $prefix => $key) {
@@ -256,38 +258,62 @@ if (!function_exists("access_control_catalog")) {
     }
 
     function access_control_request_action(string $path, string $method): string {
-        if (preg_match('#/reports/data/?$#', (string)(parse_url($path, PHP_URL_PATH) ?: ""))) return "view";
         $requestPath = strtolower(trim((string)(parse_url($path, PHP_URL_PATH) ?: ""), "/"));
-        if (preg_match('#/(?:export|download)(?:/|$)#', $requestPath)) return "export";
+        $requestPath = preg_replace('#^(?:.*?/)?api/#i', "", $requestPath) ?? $requestPath;
+        if (preg_match('#^reports/data/?$#', $requestPath)) return "view";
+        if (in_array($requestPath, ["admin/config/gate-lanes", "admin/config/search-location", "operations/audit", "operations/documents", "gate/passes/verify"], true)) return "view";
+        if (preg_match('#(?:^|/)(?:export|download)(?:/|$)#', $requestPath)) return "export";
         if (preg_match('#^operations/manifests/(?:save|upload)/?$#', $requestPath)) return "new_intake";
+        if (preg_match('#^operations/manifests/(?:invite-link|invite-consignee)/?$#', $requestPath)) return "new_intake";
+        if (preg_match('#^operations/manifests/(?:validate|flag|match)(?:/|$)#', $requestPath)) return "edit";
         if (preg_match('#(?:^|/)operations/receiving/save/?$#', $requestPath)) return "new_receiving";
         if (preg_match('#(?:^|/)operations/(?:yards|warehouses)/save/?$#', $requestPath)) return "new_placement";
         if (preg_match('#(?:^|/)operations/inventory/note/?$#', $requestPath)) return "add";
         if (preg_match('#^admin/users/(?:suspend|reactivate|reset-mfa)/#', $requestPath) || preg_match('#^admin/users/[0-9a-z-]+/?$#', $requestPath)) return "manage";
+        if (preg_match('#^portal/user/invite/resend/?$#', $requestPath)) return "add";
+        if (preg_match('#(?:^|/)approve(?:/|$)#', $requestPath)) return "approve";
+        if (preg_match('#(?:^|/)reject(?:/|$)#', $requestPath)) return "reject";
         if (preg_match('#^admin/config/hub/?$#', $requestPath)) return "view";
-        if (preg_match('#/portal/finance/verify/?$#', $requestPath)) return "add";
+        if (preg_match('#(?:^|/)portal/finance/verify/?$#', $requestPath)) return "add";
         if (preg_match('#^operations/manifests/(?:shipments|organisations|agents|suggestions|reference)/?$#', $requestPath)) return "view";
-        if (preg_match('#(?:search|lookup|eligible-shipments|all|details|single|options)(?:/|$)#', $requestPath)) return "view";
+        if (preg_match('#(?:^|/)(?:search|lookup|eligible-shipments|all|details|single|options)(?:/|$)#', $requestPath)) return "view";
         if (strtoupper($method) === "GET" || strtoupper($method) === "HEAD") return "view";
         if (preg_match('#/finance/approvals/?$#', $requestPath)) return "edit";
+        if (preg_match('#(?:^|/)finance/payments/reconcile/?$#', $requestPath)) return "edit";
+        if (preg_match('#(?:^|/)portal/users?/(?:invite|remove)(?:/|$)#', $requestPath)) return str_contains($requestPath, "remove") ? "delete" : "add";
         $tail = $requestPath;
         if (preg_match('#(?:resend|reactivate|activate)(?:/|$)#', $tail)) return "edit";
         if (preg_match('#(?:delete|deleted|remove|revoke)(?:/|$)#', $tail)) return "delete";
         if (preg_match('#(?:add|create|invite|new|book|apply|upload|uploads|checkout)(?:/|$)#', $tail)) return "add";
-        if (preg_match('#(?:update|edit|approve|reject|release|transition|decision|start|finish|review|verify|reconcile|status|change|note|pass|suspend|avatar|submit|assign|unassign)(?:/|$)#', $tail)) return "edit";
+        if (preg_match('#(?:update|edit|release|transition|decision|start|finish|review|verify|reconcile|status|change|note|pass|suspend|avatar|submit|assign|unassign)(?:/|$)#', $tail)) return "edit";
+        if (strtoupper($method) === "DELETE") return "delete";
+        if (in_array(strtoupper($method), ["PUT", "PATCH"], true)) return "edit";
         $payload = $_POST;
-        return !empty($payload["id"]) || !empty($payload["record_id"]) ? "edit" : "add";
+        if (!empty($payload["id"]) || !empty($payload["record_id"])) return "edit";
+        return strtoupper($method) === "POST" ? "add" : "edit";
+    }
+
+    /** Leave record reads to the existing auth rules; keep export and write checks enforced. */
+    function access_control_is_read_request(string $path, string $method): bool {
+        $method = strtoupper($method);
+        if (in_array($method, ["GET", "HEAD", "OPTIONS"], true)) {
+            $requestPath = strtolower(trim((string)(parse_url($path, PHP_URL_PATH) ?: ""), "/"));
+            $requestPath = preg_replace('#^(?:.*?/)?api/#i', "", $requestPath) ?? $requestPath;
+            return !preg_match('#(?:^|/)(?:export|download)(?:/|$)#', $requestPath);
+        }
+        return $method === "POST" && access_control_request_action($path, $method) === "view";
     }
 
     function access_control_enforce_request(PDO $conn, object $user): void {
-        if (empty($user->access_control_enabled)) return;
         $requestPath = (string)($_SERVER["REQUEST_URI"] ?? "");
         $path = trim((string)(parse_url($requestPath, PHP_URL_PATH) ?: ""), "/");
-        $path = preg_replace('#^.*?/api/#', "", $path) ?? $path;
+        $path = preg_replace('#^(?:.*?/)?api/#i', "", $path) ?? $path;
         if (in_array($path, ["get-profile", "activity/recent"], true) || str_starts_with($path, "access-control/")) return;
         if (in_array($path, ["logout", "save-quote", "customs-duty/estimate"], true) || str_starts_with($path, "public/") || str_starts_with($path, "auth/invite/") || str_starts_with($path, "auth/password/")) return;
         $actor = access_control_actor($conn, $user);
         if ($actor["system_admin"] || $actor["organisation_admin"]) return;
+        $method = strtoupper((string)($_SERVER["REQUEST_METHOD"] ?? "GET"));
+        if (access_control_is_read_request($requestPath, $method)) return;
         $page = access_control_request_page($requestPath, $conn, $user);
         if ($page === null) {
             http_response_code(403);
@@ -296,7 +322,7 @@ if (!function_exists("access_control_catalog")) {
         }
         $scope = ($user->account_type ?? "") === "system" ? "system" : "organisation";
         $requestRoute = trim((string)(parse_url($requestPath, PHP_URL_PATH) ?: ""), "/");
-        $apiRoute = preg_replace('#^.*?/api/#', "", $requestRoute) ?? $requestRoute;
+        $apiRoute = preg_replace('#^(?:.*?/)?api/#i', "", $requestRoute) ?? $requestRoute;
         $pageCandidates = [$page];
         if ($page === "admin.configuration" && $apiRoute === "admin/config/hub") {
             $pageCandidates = [];
@@ -325,7 +351,7 @@ if (!function_exists("access_control_catalog")) {
             $page = "portal.credit";
         }
         if ($apiRoute === "gate/decision" && strtoupper((string)($_POST["direction"] ?? "")) === "OUT") { $page = "gate.out"; $pageCandidates = ["gate.out"]; }
-        $action = access_control_request_action($requestPath, (string)($_SERVER["REQUEST_METHOD"] ?? "GET"));
+        $action = access_control_request_action($requestPath, $method);
         $allowedActions = [];
         foreach (access_control_catalog($conn, $scope, $scope === "organisation" ? ($user->organisation_id ?? "") : null)[$scope] as $catalogPage) {
             if ($catalogPage["key"] === $page || in_array($catalogPage["key"], $pageCandidates, true)) {
