@@ -18,6 +18,11 @@ type Application = {
 	reviewed_at: string | null;
 	review_notes: string | null;
 	payment_terms: string | null;
+	repayment_due_at?: string | null;
+	grace_period_days?: number;
+	is_overdue?: boolean;
+	days_overdue?: number;
+	overdue_amount?: number;
 };
 type CreditPayload = { applications?: Application[] };
 
@@ -92,7 +97,7 @@ export default function PortalCreditPage() {
 				<div className="border-b border-line p-5"><h2 className="font-display text-lg font-bold text-ink">Application history</h2><p className="mt-1 text-xs text-ink-soft">Requested limits, finance decisions, and review notes.</p></div>
 				{loading ? <p className="p-10 text-center text-sm text-ink-soft">Loading applications…</p> : applications.length ? <div className="divide-y divide-line">{applications.map((application) => <article key={application.id} className="p-5 sm:p-6">
 					<div className="flex flex-wrap items-start justify-between gap-4">
-						<div><p className="font-display text-base font-bold text-ink">{application.tier_name || "Credit application"}</p><p className="mt-1 text-xs text-ink-soft">Requested limit · {money(application.requested_limit)}</p>{application.status === "APPROVED" && <p className="mt-1 text-xs text-ink-soft">Paid · {money(application.paid_amount)} <span className="px-1 text-line">|</span> Balance due · <span className="font-semibold text-ink">{money(application.balance_due)}</span></p>}<p className="mt-1 text-xs text-ink-soft">Submitted {date(application.created_at)}{application.reviewed_at ? ` · Reviewed ${date(application.reviewed_at)}` : ""}</p></div>
+						<div><p className="font-display text-base font-bold text-ink">{application.tier_name || "Credit application"}</p><p className="mt-1 text-xs text-ink-soft">Requested limit · {money(application.requested_limit)}</p>{application.status === "APPROVED" && <p className="mt-1 text-xs text-ink-soft">Paid · {money(application.paid_amount)} <span className="px-1 text-line">|</span> Balance due · <span className="font-semibold text-ink">{money(application.balance_due)}</span></p>}<p className="mt-1 text-xs text-ink-soft">Submitted {date(application.created_at)}{application.reviewed_at ? ` · Reviewed ${date(application.reviewed_at)}` : ""}</p>{application.status === "APPROVED" && application.repayment_due_at && <p className={`mt-2 text-xs font-semibold ${application.is_overdue ? "text-coral" : "text-ink-soft"}`}>Repayment due · {date(application.repayment_due_at)}{(application.grace_period_days ?? 0) > 0 ? ` · ${application.grace_period_days} grace days` : ""}</p>}{application.is_overdue && <p className="mt-1 text-xs font-semibold text-coral">Overdue by {application.days_overdue} {application.days_overdue === 1 ? "day" : "days"} · Amount overdue {money(application.overdue_amount ?? 0)}</p>}</div>
 						<StatusBadge label={applicationStatus(application.status)} tone={statusTone(application.status)} />
 					</div>
 					{application.status === "APPROVED" && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-sand/55 p-4"><div><p className="text-xs font-semibold text-ink">This credit request was approved</p><p className="mt-1 text-xs leading-5 text-ink-soft">{application.balance_due <= 0 ? "This application has been paid in full." : application.pending_amount > 0 ? `Payment awaiting review · ${money(application.pending_amount)}.` : "Pay this approved credit application directly by bank transfer or card."}</p></div>{application.available_to_pay > 0 && <Link to={`/portal/payments/remittance/${application.id}`}><Button size="sm" className="bg-orange text-white hover:bg-orange-deep">Make a payment <ArrowRight className="size-3.5" /></Button></Link>}</div>}

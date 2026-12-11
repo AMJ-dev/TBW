@@ -1,3 +1,4 @@
 /database/backups/
+/api/logs/
 /api/uploads/payment-proofs/*
 !/api/uploads/payment-proofs/.htaccess

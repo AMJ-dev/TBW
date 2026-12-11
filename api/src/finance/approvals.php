@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . "/common.php";
+require_once dirname(__DIR__, 2) . "/include/functions.php";
 finance_require_system_user();
 
 $method = strtoupper((string) ($_SERVER["REQUEST_METHOD"] ?? "GET"));
@@ -12,6 +13,7 @@ if ($method === "GET") {
                    a.average_monthly_spend, a.bank_name,
                    a.bank_contact, a.trade_reference_1, a.trade_reference_2,
                    a.notes, a.status, a.reviewed_by, a.reviewed_at,
+                   a.repayment_due_at, a.overdue_at, t.payment_duration, t.payment_unit, t.grace_period,
                    a.review_notes, a.created_at
             FROM credit_applications a
             INNER JOIN organisations o ON o.id = a.organisation_id
@@ -47,7 +49,13 @@ if ($applicationId === "" || !in_array($decision, ["APPROVED", "REJECTED", "CHAN
 
 try {
     $conn->beginTransaction();
-    $query = $conn->prepare("SELECT organisation_id, requested_limit, status FROM credit_applications WHERE id = :id LIMIT 1 FOR UPDATE");
+    $query = $conn->prepare("
+        SELECT a.organisation_id, a.requested_limit, a.status, a.created_at,
+               t.payment_duration, t.payment_unit
+        FROM credit_applications a
+        LEFT JOIN finance_credit_tiers t ON t.id = a.credit_tier_id
+        WHERE a.id = :id LIMIT 1 FOR UPDATE
+    ");
     $query->execute([":id" => $applicationId]);
     $application = $query->fetch(PDO::FETCH_ASSOC);
     if (!$application) finance_abort("This credit application could not be found.", 404);
@@ -55,16 +63,31 @@ try {
         finance_abort("This credit application has already been decided.", 409);
     }
 
-    $update = $conn->prepare("UPDATE credit_applications SET status = :status, reviewed_by = :reviewed_by, reviewed_at = CURRENT_TIMESTAMP, review_notes = :review_notes WHERE id = :id");
+    $reviewedAt = date("Y-m-d H:i:s");
+    $repaymentDueAt = null;
+    if ($decision === "APPROVED") {
+        $repaymentDueAt = credit_repayment_due_date(
+            $reviewedAt,
+            (int) ($application["payment_duration"] ?? 0),
+            (string) ($application["payment_unit"] ?? "")
+        );
+        if ($repaymentDueAt === null) {
+            finance_abort("The selected credit tier does not have a valid repayment term.", 422);
+        }
+    }
+
+    $update = $conn->prepare("UPDATE credit_applications SET status = :status, reviewed_by = :reviewed_by, reviewed_at = :reviewed_at, repayment_due_at = :repayment_due_at, overdue_at = NULL, review_notes = :review_notes WHERE id = :id");
     $update->execute([
         ":status" => $decision,
         ":reviewed_by" => (string) $my_details->id,
+        ":reviewed_at" => $reviewedAt,
+        ":repayment_due_at" => $repaymentDueAt,
         ":review_notes" => $reviewNotes,
         ":id" => $applicationId
     ]);
     finance_audit($conn, (string) $my_details->id, "CREDIT_APPLICATION_" . $decision, "CREDIT_APPLICATION", $applicationId, $applicationId, ["status" => $application["status"]], ["status" => $decision, "approved_limit" => $decision === "APPROVED" ? $application["requested_limit"] : null, "review_notes" => $reviewNotes]);
     $conn->commit();
-    finance_reply(false, "Credit application decision saved.", ["application_id" => $applicationId, "status" => $decision]);
+    finance_reply(false, "Credit application decision saved.", ["application_id" => $applicationId, "status" => $decision, "repayment_due_at" => $repaymentDueAt]);
 } catch (Throwable $e) {
     if ($conn->inTransaction()) $conn->rollBack();
     error_log("Finance credit application decision failed: " . $e->getMessage());

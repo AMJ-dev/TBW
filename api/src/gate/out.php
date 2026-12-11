@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . "/include/verify-user.php";
+require_once __DIR__ . "/clearance.php";
 header("Content-Type: application/json; charset=utf-8");
 
 if ($_SERVER["REQUEST_METHOD"] !== "GET") {
@@ -17,9 +18,14 @@ try {
             v.id AS vehicle_id,
             v.plate AS vehicle_plate,
             v.transporter,
+            v.status AS vehicle_status,
+            v.insurance_expiry,
+            v.roadworthiness_expiry,
             d.id AS driver_id,
             d.name AS driver_name,
             d.phone AS driver_phone,
+            d.status AS driver_status,
+            d.licence_expiry,
             p.id AS gate_pass_id,
             p.pass_code,
             p.status AS pass_status,
@@ -46,7 +52,8 @@ try {
           )
         GROUP BY
             m.appointment_id, a.appointment_date, a.slot_time,
-            v.id, v.plate, v.transporter, d.id, d.name, d.phone,
+            v.id, v.plate, v.transporter, v.status, v.insurance_expiry, v.roadworthiness_expiry,
+            d.id, d.name, d.phone, d.status, d.licence_expiry,
             p.id, p.pass_code, p.status, p.type
         ORDER BY gate_in_at ASC
     ";
@@ -125,6 +132,7 @@ try {
             ? explode(",", $row["container_nos"])
             : [];
         $row["containers"] = $containersByAppointment[$appointmentId] ?? [];
+        $clearance = gate_release_clearance($conn, $appointmentId);
 
         $appointmentDate = !empty($row["appointment_date"])
             ? date("Y-m-d", strtotime((string) $row["appointment_date"]))
@@ -132,6 +140,13 @@ try {
 
         $passStatus = strtolower(trim((string) ($row["pass_status"] ?? "")));
         $passType = strtolower(trim((string) ($row["pass_type"] ?? "")));
+        $vehicleEligible =
+            strtolower(trim((string) ($row["vehicle_status"] ?? ""))) === "approved" &&
+            !empty($row["insurance_expiry"]) && $row["insurance_expiry"] >= $today &&
+            !empty($row["roadworthiness_expiry"]) && $row["roadworthiness_expiry"] >= $today;
+        $driverEligible =
+            strtolower(trim((string) ($row["driver_status"] ?? ""))) === "approved" &&
+            !empty($row["licence_expiry"]) && $row["licence_expiry"] >= $today;
 
         $passEligible =
             !empty($row["gate_pass_id"]) &&
@@ -140,17 +155,19 @@ try {
             $appointmentDate === $today;
 
         $row["checks"] = [
-            "vehicle" => true,
-            "driver" => true,
+            "vehicle" => $vehicleEligible,
+            "driver" => $driverEligible,
             "appointment" => $appointmentDate === $today,
             "cargo" => count($row["containers"]) > 0,
-            "financial" => false,
-            "release" => false,
+            "financial" => $clearance["financial"],
+            "release" => $clearance["release"],
             "pass" => $passEligible
         ];
 
-        $row["readiness"] = "Needs verification";
-        $row["holds"] = [];
+        $row["holds"] = $clearance["holds"];
+
+        if (!$vehicleEligible) $row["holds"][] = "Vehicle approval or required documents are invalid or expired";
+        if (!$driverEligible) $row["holds"][] = "Driver approval or licence is invalid or expired";
 
         if ($appointmentDate !== $today) {
             $row["holds"][] = "Appointment date is not today";
@@ -164,7 +181,11 @@ try {
             $row["holds"][] = "No containers are linked to this appointment";
         }
 
-        $row["holds"][] = "Release authorisation and financial clearance are not connected";
+        $row["invoice_balance"] = $clearance["invoice_balance"];
+        $row["outstanding_invoice_count"] = $clearance["outstanding_invoice_count"];
+        $row["holds"] = array_values(array_unique($row["holds"]));
+        $row["readiness"] = count($row["holds"]) === 0 ? "Ready for gate-out" : "On hold";
+        $row["can_admit"] = count($row["holds"]) === 0;
     }
     unset($row);
 

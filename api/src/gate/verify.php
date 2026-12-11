@@ -1,5 +1,6 @@
 <?php
     require_once dirname(__DIR__, 2) . "/include/verify-user.php";
+    require_once __DIR__ . "/clearance.php";
 
     header("Content-Type: application/json; charset=utf-8");
 
@@ -406,6 +407,10 @@
 
         $assignmentEligible = (bool) $pass["assignment_eligible"];
 
+        $releaseClearance = $direction === "out"
+            ? gate_release_clearance($conn, (string) $pass["appointment_id"])
+            : null;
+
         $checks = [
             "vehicle" => $vehicleEligible,
             "driver" => $driverEligible,
@@ -413,8 +418,8 @@
             "appointment" => $appointmentEligible,
             "cargo" => $cargoEligible,
             "pass" => $passEligible,
-            "financial" => null,
-            "release" => null
+            "financial" => $releaseClearance["financial"] ?? null,
+            "release" => $releaseClearance["release"] ?? null
         ];
 
         $holds = []; 
@@ -494,27 +499,10 @@
         }
 
         if ($direction === "out") {
-            $checks["financial"] = null;
-            $checks["release"] = null;
-
-            $activeHoldQuery = $conn->prepare("
-                SELECT DISTINCT h.hold_type, c.container_no
-                FROM gate_appointment_containers ac
-                INNER JOIN portal_shipment_containers c
-                    ON UPPER(TRIM(c.container_no)) = UPPER(TRIM(ac.container_no))
-                INNER JOIN portal_shipment_holds h
-                    ON h.shipment_id = c.shipment_id
-                    AND h.released_at IS NULL
-                    AND ((h.container_scoped = 0 AND h.container_id IS NULL) OR h.container_id = c.id)
-                WHERE ac.appointment_id = :appointment_id
-            ");
-            $activeHoldQuery->execute([":appointment_id" => $pass["appointment_id"]]);
-            foreach ($activeHoldQuery->fetchAll(PDO::FETCH_ASSOC) as $activeHold) {
-                $holds[] = "Active " . $activeHold["hold_type"] . " hold applies to " . $activeHold["container_no"];
+            if (strtolower($passType) !== "gate-out clearance") {
+                $holds[] = "A Gate-Out Clearance pass is required";
             }
-
-            $holds[] = "Financial clearance must be verified by the gate-out API";
-            $holds[] = "Release authorisation must be verified by the gate-out API";
+            $holds = array_merge($holds, $releaseClearance["holds"] ?? []);
         }
 
         $ready =
@@ -524,7 +512,12 @@
             $appointmentEligible &&
             $cargoEligible &&
             $passEligible &&
-            $direction === "in";
+            ($direction === "in" || (
+                $direction === "out" &&
+                !empty($releaseClearance["financial"]) &&
+                !empty($releaseClearance["release"]) &&
+                strtolower($passType) === "gate-out clearance"
+            ));
 
         $latestDecision = strtoupper(trim((string) ($pass["latest_gate_in_decision"] ?? "")));
 

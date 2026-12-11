@@ -48,6 +48,53 @@
     function generate_ref($type="SHP"){
         return "TRN-".$type."-".date("Y")."-".strtoupper(bin2hex(random_bytes(6)));
     }
+    function credit_repayment_due_date(?string $approvedAt, int $duration, string $unit): ?string {
+        if (!$approvedAt || $duration < 1) return null;
+
+        try {
+            $timezone = new DateTimeZone("Africa/Lagos");
+            $base = new DateTimeImmutable($approvedAt, $timezone);
+        } catch (Throwable $e) {
+            return null;
+        }
+
+        $unit = strtoupper(trim($unit));
+        if ($unit === "DAYS") {
+            return $base->modify("+" . $duration . " days")->format("Y-m-d");
+        }
+
+        $baseDay = (int) $base->format("j");
+        $wasMonthEnd = $baseDay === (int) $base->format("t");
+        if ($unit === "MONTHS") {
+            $target = $base->modify("first day of this month")->modify("+" . $duration . " months");
+        } elseif ($unit === "YEARS") {
+            $target = $base->modify("first day of this month")->modify("+" . $duration . " years");
+        } else {
+            return null;
+        }
+
+        $targetDay = $wasMonthEnd ? (int) $target->format("t") : min($baseDay, (int) $target->format("t"));
+        return $target->setDate((int) $target->format("Y"), (int) $target->format("n"), $targetDay)->format("Y-m-d");
+    }
+    function credit_application_days_overdue(array $application): int {
+        if (strtoupper((string) ($application["status"] ?? "")) !== "APPROVED") return 0;
+        $balance = (float) ($application["requested_limit"] ?? 0) - (float) ($application["paid_amount"] ?? 0);
+        if ($balance <= 0.005 || empty($application["repayment_due_at"])) return 0;
+
+        try {
+            $timezone = new DateTimeZone("Africa/Lagos");
+            $dueDate = new DateTimeImmutable((string) $application["repayment_due_at"], $timezone);
+            $lastGraceDate = $dueDate->modify("+" . max(0, (int) ($application["grace_period_days"] ?? 0)) . " days");
+            $today = new DateTimeImmutable("today", $timezone);
+            if ($today <= $lastGraceDate) return 0;
+            return (int) $lastGraceDate->diff($today)->days;
+        } catch (Throwable $e) {
+            return 0;
+        }
+    }
+    function credit_application_is_overdue(array $application): bool {
+        return credit_application_days_overdue($application) > 0;
+    }
     function format_currency($amount, $currency_sign = "USD") {
         $symbols = ["USD" => "$", "NGN" => "₦"];
         $symbol = $symbols[strtoupper($currency_sign)] ?? $currency_sign;

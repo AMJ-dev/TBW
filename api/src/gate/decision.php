@@ -1,5 +1,6 @@
 <?php
     require_once dirname(__DIR__, 2) . "/include/verify-user.php";
+    require_once __DIR__ . "/clearance.php";
     $code = null;
 
     header("Content-Type: application/json; charset=utf-8");
@@ -208,6 +209,7 @@
             );
 
         $holds = [];
+        $gateOutClearance = null;
 
         if (!$vehicleEligible) {
             $holds[] = "Vehicle approval or required documents are invalid or expired";
@@ -259,25 +261,8 @@
                 $holds[] = "A Gate-Out Clearance pass is required";
             }
 
-            $activeHoldQuery = $conn->prepare("
-                SELECT DISTINCT h.id, h.hold_type, h.reason, c.container_no
-                FROM gate_appointment_containers ac
-                INNER JOIN portal_shipment_containers c
-                    ON UPPER(TRIM(c.container_no)) = UPPER(TRIM(ac.container_no))
-                INNER JOIN portal_shipment_holds h
-                    ON h.shipment_id = c.shipment_id
-                    AND h.released_at IS NULL
-                    AND ((h.container_scoped = 0 AND h.container_id IS NULL) OR h.container_id = c.id)
-                WHERE ac.appointment_id = :appointment_id
-                FOR UPDATE
-            ");
-            $activeHoldQuery->execute([":appointment_id" => $record["appointment_id"]]);
-            foreach ($activeHoldQuery->fetchAll(PDO::FETCH_ASSOC) as $activeHold) {
-                $holds[] = "Active " . $activeHold["hold_type"] . " hold blocks gate-out for " . $activeHold["container_no"] . ": " . $activeHold["reason"];
-            }
-
-            $holds[] = "Financial clearance must be verified by the server";
-            $holds[] = "Release authorisation must be verified by the server";
+            $gateOutClearance = gate_release_clearance($conn, (string) $record["appointment_id"]);
+            $holds = array_merge($holds, $gateOutClearance["holds"]);
 
             $duplicate = $conn->prepare("
                 SELECT id
@@ -306,8 +291,8 @@
             "appointment" => $appointmentEligible,
             "cargo" => $cargoEligible,
             "pass" => $passEligible,
-            "financial" => null,
-            "release" => null
+            "financial" => $gateOutClearance["financial"] ?? null,
+            "release" => $gateOutClearance["release"] ?? null
         ];
 
         if ($decision === "ADMIT" && count($holds) > 0) {
@@ -621,6 +606,69 @@
                         : $shipmentRecord["status"],
                     "updated" => $updated
                 ];
+            }
+        }
+
+        if ($direction === "out" && $decision === "ADMIT") {
+            if (!$gateOutClearance || empty($gateOutClearance["release"]) || empty($gateOutClearance["financial"])) {
+                throw new RuntimeException("Gate-out clearance changed before admission. Verify the pass again.");
+            }
+
+            $expectedContainerCount = count($gateOutClearance["containers"]);
+            $updateContainersOut = $conn->prepare("
+                UPDATE portal_shipment_containers psc
+                INNER JOIN gate_appointment_containers gac
+                  ON UPPER(TRIM(gac.container_no)) = UPPER(TRIM(psc.container_no))
+                SET psc.status = 'GATE_OUT', psc.gate_out_at = COALESCE(psc.gate_out_at, NOW())
+                WHERE gac.appointment_id = :appointment_id
+                  AND psc.status = 'RELEASE_AUTHORISED'
+                  AND psc.gate_out_at IS NULL
+            ");
+            $updateContainersOut->execute([":appointment_id" => $record["appointment_id"]]);
+            if ($updateContainersOut->rowCount() !== $expectedContainerCount) {
+                throw new RuntimeException("One or more containers changed before gate-out. Verify the pass again.");
+            }
+
+            $updateAppointmentOut = $conn->prepare("
+                UPDATE gate_appointments
+                SET status = 'Completed'
+                WHERE id = :appointment_id AND status IN ('In Terminal', 'in terminal', 'in_terminal')
+            ");
+            $updateAppointmentOut->execute([":appointment_id" => $record["appointment_id"]]);
+            if ($updateAppointmentOut->rowCount() !== 1) {
+                throw new RuntimeException("Appointment status changed before gate-out.");
+            }
+
+            $updatePassOut = $conn->prepare("
+                UPDATE gate_passes SET status = 'Redeemed'
+                WHERE id = :gate_pass_id AND status = 'Active'
+            ");
+            $updatePassOut->execute([":gate_pass_id" => $record["gate_pass_id"]]);
+            if ($updatePassOut->rowCount() !== 1) {
+                throw new RuntimeException("Gate-out pass is no longer active.");
+            }
+
+            $shipmentIds = array_values(array_unique(array_filter(array_column($gateOutClearance["containers"], "shipment_id"))));
+            $shipmentStatusQuery = $conn->prepare("
+                SELECT COUNT(*) AS total_containers,
+                       SUM(status IN ('GATE_OUT', 'TRANSFERRED_OUT', 'RETURNED_RE_EXPORTED')) AS gated_out_containers
+                FROM portal_shipment_containers
+                WHERE shipment_id = :shipment_id AND status <> 'CANCELLED'
+            ");
+            $updateShipmentOut = $conn->prepare("
+                UPDATE portal_shipments SET status = :status
+                WHERE id = :shipment_id
+                  AND status IN ('RELEASE_AUTHORISED', 'PARTIALLY_GATED_OUT', 'GATED_OUT')
+            ");
+            foreach ($shipmentIds as $shipmentId) {
+                $shipmentStatusQuery->execute([":shipment_id" => $shipmentId]);
+                $progress = $shipmentStatusQuery->fetch(PDO::FETCH_ASSOC) ?: [];
+                $total = (int) ($progress["total_containers"] ?? 0);
+                $out = (int) ($progress["gated_out_containers"] ?? 0);
+                if ($total < 1 || $out < 1) continue;
+                $newStatus = $out >= $total ? "GATED_OUT" : "PARTIALLY_GATED_OUT";
+                $updateShipmentOut->execute([":status" => $newStatus, ":shipment_id" => $shipmentId]);
+                $shipmentStatusUpdates[] = ["shipment_id" => $shipmentId, "total_containers" => $total, "gated_out_containers" => $out, "status" => $newStatus];
             }
         }
 

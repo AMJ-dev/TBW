@@ -32,8 +32,8 @@ try {
     if ($applicationId !== "") {
         $applicationQuery = $conn->prepare("
             SELECT a.id, a.credit_tier_id, t.name AS tier_name,
-                   t.payment_duration, t.payment_unit, a.requested_limit,
-                   a.status, a.created_at, a.reviewed_at, a.review_notes,
+                   t.payment_duration, t.payment_unit, t.grace_period, a.requested_limit,
+                   a.status, a.created_at, a.reviewed_at, a.repayment_due_at, a.overdue_at, a.review_notes,
                    (SELECT COALESCE(SUM(p.amount), 0) FROM finance_payments p WHERE p.credit_application_id = a.id AND p.status = 'RECONCILED') AS paid_amount,
                    (SELECT COALESCE(SUM(p.amount), 0) FROM finance_payments p WHERE p.credit_application_id = a.id AND p.status = 'PENDING') AS pending_amount
             FROM credit_applications a
@@ -47,6 +47,7 @@ try {
         $application["requested_limit"] = (float) $application["requested_limit"];
         $application["paid_amount"] = (float) $application["paid_amount"];
         $application["pending_amount"] = (float) $application["pending_amount"];
+        $application["grace_period_days"] = (int) ($application["grace_period"] ?? 0);
         $application["payment_terms"] = $application["payment_duration"]
             ? $application["payment_duration"] . " " . strtolower((string) $application["payment_unit"])
             : null;
@@ -56,14 +57,17 @@ try {
         $application["available_to_pay"] = $application["status"] === "APPROVED"
             ? max(0.0, $application["requested_limit"] - $application["paid_amount"] - $application["pending_amount"])
             : 0.0;
-        unset($application["payment_duration"], $application["payment_unit"]);
+        $application["is_overdue"] = credit_application_is_overdue($application);
+        $application["days_overdue"] = credit_application_days_overdue($application);
+        $application["overdue_amount"] = $application["is_overdue"] ? $application["balance_due"] : 0.0;
+        unset($application["payment_duration"], $application["payment_unit"], $application["grace_period"]);
         $reply(false, "Credit application loaded for payment.", ["application" => $application]);
     }
 
     $applicationQuery = $conn->prepare("
         SELECT a.id, a.credit_tier_id, t.name AS tier_name,
-               t.payment_duration, t.payment_unit, a.requested_limit,
-               a.status, a.created_at, a.reviewed_at, a.review_notes,
+               t.payment_duration, t.payment_unit, t.grace_period, a.requested_limit,
+               a.status, a.created_at, a.reviewed_at, a.repayment_due_at, a.overdue_at, a.review_notes,
                (SELECT COALESCE(SUM(p.amount), 0) FROM finance_payments p WHERE p.credit_application_id = a.id AND p.status = 'RECONCILED') AS paid_amount,
                (SELECT COALESCE(SUM(p.amount), 0) FROM finance_payments p WHERE p.credit_application_id = a.id AND p.status = 'PENDING') AS pending_amount
         FROM credit_applications a
@@ -77,6 +81,7 @@ try {
         $application["requested_limit"] = (float) $application["requested_limit"];
         $application["paid_amount"] = (float) $application["paid_amount"];
         $application["pending_amount"] = (float) $application["pending_amount"];
+        $application["grace_period_days"] = (int) ($application["grace_period"] ?? 0);
         $application["balance_due"] = $application["status"] === "APPROVED"
             ? max(0.0, $application["requested_limit"] - $application["paid_amount"])
             : 0.0;
@@ -86,7 +91,10 @@ try {
         $application["payment_terms"] = $application["payment_duration"]
             ? $application["payment_duration"] . " " . strtolower((string) $application["payment_unit"])
             : null;
-        unset($application["payment_duration"], $application["payment_unit"]);
+        $application["is_overdue"] = credit_application_is_overdue($application);
+        $application["days_overdue"] = credit_application_days_overdue($application);
+        $application["overdue_amount"] = $application["is_overdue"] ? $application["balance_due"] : 0.0;
+        unset($application["payment_duration"], $application["payment_unit"], $application["grace_period"]);
     }
     unset($application);
 
